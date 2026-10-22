@@ -1,0 +1,157 @@
+    1  cmake --build build --config Release -j4
+    2  it has
+    3  ./build/bin/llama-cli --version
+    4  git tag --sort=-creatordate | head
+    5  git checkout b11744
+    6  cmake --build build --config Release -j4
+    7  ./build/bin/llama-cli --version
+    8  mkdir -p ~/models && cd ~/models
+    9  wget https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf
+   10  ls -lh ~/models
+   11  cd ~/llama.cpp
+   12  git describe --tags
+   13  ./build/bin/llama-cli --version
+   14  ./build/bin/llama-cli -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf   -p "Explain how a computer stores data." -n 100   --temp 0 -t 4 -ngl 0 --no-repack -no-cnv
+   15  ls build/bin | grep llama
+   16  ./build/bin/llama-cli --help | grep -i -E "conv|single|interactive|no-display"
+   17  ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf   -p "Explain how a computer stores data." -n 100   --temp 0 -t 4 -ngl 0 --no-repack
+   18  ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf   -p "Explain how a computer stores data." -n 100   --temp 0 -t 4 -ngl 0 --no-repack -no-cnv -c 512 2>&1 | tee run1.txt
+   19  grep -i -E "eval time|repack|mapped" run1.txt
+   20  sync; echo 3 | sudo tee /proc/sys/vm/drop_caches
+   21  grep -E "pgmajfault|pgpgin" /proc/vmstat > before.txt
+   22  sudo systemd-run --scope -p MemoryMax=1.2G -p MemorySwapMax=0   ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf   -p "Explain how a computer stores data." -n 100   --temp 0 -t 4 -ngl 0 --no-repack -no-cnv -c 512 2>&1 | tee run2.txt
+   23  grep -E "pgmajfault|pgpgin" /proc/vmstat > after.txt
+   24  grep -i "eval time" run2.txt
+   25  cat before.txt after.txt
+   26  fio --name=big --filename=$HOME/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf   --rw=read --bs=4M --direct=1 --iodepth=4 --readonly --runtime=20 --time_based
+   27  fio --name=small --filename=$HOME/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf   --rw=read --bs=256k --direct=1 --iodepth=4 --readonly --runtime=20 --time_based
+   28  vi pager_test.c
+   29  gcc -O2 -pthread -o pager_test pager_test.c
+   30  ./pager_test 64 256
+   31  /mnt/ncsudrive/v/vbhujle
+   32  cd /mnt/ncsudrive/v/vbhujle
+   33  ls
+   34  mkdir OS_project
+   35  cd OS_project/
+   36  cd ~/llama.cpp
+   37  pwd 
+   38  -
+   39  cd =
+   40  cd -
+   41  cp /home/vbhujle/llama.cpp/pager_test
+   42  cp /home/vbhujle/llama.cpp/pager_test.c .
+   43  cp /home/vbhujle/llama.cpp/run1.txt .
+   44  cp /home/vbhujle/llama.cpp/run2.txt .
+   45  cp /home/vbhujle/llama.cpp/before.txt .
+   46  cp /home/vbhujle/llama.cpp/after.txt .
+   47  ls
+   48  pwd
+   49  cd -
+   50  cd ~/llama.cpp && grep -rn "mmap(" src/ | head -20
+   51  sed -n 470,540p src/llama-mmap.cpp
+   52  sed -n 540,610p src/llama-mmap.cpp
+   53  grep -n "mapping" src/llama-model-loader.cpp | head -40
+   54  sed -n 1695,1740p src/llama-model-loader.cpp
+   55  cd src
+   56  vi llama-pager.h
+   57  cd ~/llama.cpp && python3 /path/to/apply_pager_patch.py
+   58  cd src
+   59  mv llama-pager.h 
+   60  mv llama-pager.h  apply_pager_patch.py
+   61  vi llama-pager.h
+   62  cd ~/llama.cpp && python3 /path/to/apply_pager_patch.py
+   63  cd src
+   64  ls
+   65  cd ~/llama.cpp && wc -l src/llama-pager.h src/apply_pager_patch.py && md5sum src/llama-pager.h src/apply_pager_patch.py
+   66  python3 src/apply_pager_patch.py
+   67  cd src
+   68  rm apply_pager_patch.py 
+   69  vi apply_pager_patch.py
+   70  cd ..
+   71  python3 src/apply_pager_patch.py
+   72  mv src/apply_pager_patch.py ~/
+   73  md5sum src/llama-pager.h
+   74  cmake --build build -j4
+   75  LLAMA_PAGER=1 ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p "Hello" 2>&1 | tee pager_run1.txt
+   76  sed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.h
+   77  sed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.hsed -i 's/g->file_fd   = file_fd;/g->file_fd   = dup(file_fd);/' src/llama-pager.h
+   78  exiexit
+   79  exit
+   80  Skip to main content
+   81  NC State  WolfWare
+   82  Home
+   83  Dashboard
+   84  My courses
+   85  IntelliBoard
+   86  33
+   87  CSC 501 FALL 2026
+   88  Project
+   89  Project Logistics
+   90  Completion requirements
+   91  Teams
+   92  uname -r
+   93  grep -E "CONFIG_USERFAULTFD|CONFIG_MEMCG=" /boot/config-$(uname -r)
+   94  cat /sys/fs/cgroup/cgroup.controllers
+   95  nproc
+   96  free -h
+   97  df -h ~ /tmp
+   98  swapon --show
+   99  systemd-detect-virt
+  100  sudo whoami
+  101  ls
+  102  pwd
+  103  sudo apt update && sudo apt install -y build-essential cmake git wget fio
+  104  git clone https://github.com/ggml-org/llama.cpp
+  105  cd llama.cpp/
+  106  cmake -B build
+  107  sudo apt install -y tmux
+  108  tmux
+  109  exit
+  110  ls
+  111  cd llama.cpp/
+  112  vi +128 src/llama-pager.h
+  113  grep -n "dup(file_fd)" src/llama-pager.h
+  114  cmake --build build -j4
+  115  LLAMA_PAGER=1 ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p "Hello" 2>&1 | tee pager_run1.txt
+  116  vi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 src/llama-pager.hvi +79 arc/llfsfs
+  117  exit
+  118  cd llama.cpp/
+  119  vi +79 src/llama-pager.h
+  120  grep -n ENOENT src/llama-pager.h
+  121  cmake --build build -j4
+  122  LLAMA_PAGER=1 ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p "Hello" 2>&1 | tee pager_run1.txt
+  123  LLAMA_PAGER=1 ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p "Hello" 2>/dev/null > out_pager.txt
+  124  ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p "Hello" 2>/dev/null > out_normal.txt
+  125  diff out_pager.txt out_normal.txt && echo IDENTICAL
+  126  LLAMA_PAGER=1 /usr/bin/time -v ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p "Hello" 2>&1 | grep -E "Maximum resident|pager"
+  127  cd /mnt/ncsudrive/v/vbhujle/OS_project
+  128  ls
+  129  cp ~/llama.cpp/src/llama-pager.h ~/apply_pager_patch.py ~/llama.cpp/pager_run1.txt ~/llama.cpp/out_pager.txt ~/llama.cpp/out_normal.txt .
+  130  mkdir -p pager tests results/baseline results/milestone2
+  131  mv llama-pager.h apply_pager_patch.py pager/
+  132  mv pager_test.c tests/
+  133  mv run1.txt run2.txt before.txt after.txt results/baseline/
+  134  mv pager_run1.txt out_pager.txt out_normal.txt results/milestone2/
+  135  printf 'build/\n*.gguf\n*.bin\npager_test\n' > .gitignore
+  136  ls
+  137  ls -lrt
+  138  cd results/
+  139  ls
+  140  cd ..
+  141  find . -not -path './.git/*' | sort
+  142  grep -n "dup(file_fd)\|ENOENT" pager/llama-pager.h
+  143  mkdir next_steps
+  144  cd next_steps/
+  145  vi README.md
+  146  head README.md 
+  147  cd ..
+  148  mv next_steps/README.md .
+  149  vi PROJECT_NOTES.md
+  150  cd next_steps/
+  151  vi Runglog.md
+  152  mv Runglog.md runlog.md
+  153  vi setup.sh
+  154  head setup.sh 
+  155  history | head
+  156  history | wc -l
+  157  history > commands_history.txt
