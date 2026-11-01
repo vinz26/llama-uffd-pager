@@ -1,0 +1,46 @@
+Profile of the step 3 pager (O-10), 2026-11-01, VCL 152.7.177.151, 4 CPUs
+All runs under the 1105 MB limit (systemd-run --user --scope -p MemoryMax=1105M -p MemorySwapMax=0),
+page cache cleared before each run. Script: prof.sh. Log: prof.log.
+perf record -F 999 -g (task-clock), 16 tokens, -t 4. perf runs outside the cgroup and follows
+llama-completion through systemd-run's exec. 1 sample = about 1 ms of CPU time.
+
+All outputs IDENTICAL (pager vs normal with the same settings).
+
+== Timing (ms per token, eval)
+                 -t 4 (results/step3)   -t 3 (this run)
+normal           1054                   1304
+pager (256 KB)   1583                   1429
+(perf runs, 16 tokens: normal 1185, pager 1511)
+
+== CPU use (pager.threads.txt, normal.threads.txt)
+pager:  43K samples over 27.3 s = about 1.6 of 4 CPUs busy on average
+normal: 56K samples over 22.4 s = about 2.5 of 4 CPUs busy
+
+pager threads (share of all samples):
+  337107 handler (our pager thread)   46.2%   about 20 s of CPU in a 27 s run: busy almost all the time
+  337103, 337108-337110 compute       12-14% each, mostly libgomp (OpenMP) spin-waiting, little math
+normal threads:
+  337164, 337168-337170 compute       24-27% each; each thread handles its own page faults, so the
+                                      kernel's paging work is spread over all 4
+
+== Where the handler's time goes (pager.children.txt; % of all samples, then of the handler's 46.2%)
+in the kernel (system calls)          45.0%   98%
+pread                                 25.8%   56%
+  readahead: allocate pages and add
+  them to the page cache              18.4%
+    of which cgroup memory charging    8.6%
+    of which reclaim (freeing cache
+    to stay under the limit)           5.3%
+  copy from page cache to our buffer   6.2%
+UFFDIO_COPY ioctl                     16.4%   36%
+  copy from our buffer                 5.4%
+  install the page table entries       2.6%
+madvise (eviction)                     2.5%    5%
+memset of the buffer                  ~1%      2%
+
+== What it means
+The single handler thread is the bottleneck. It is busy on the CPU, inside the kernel, almost all the
+time, and more than half of that is page-cache work caused by reading with ordinary pread: pages are
+added to the page cache, charged to the cgroup, reclaimed again to stay under the limit, and copied
+out. The kernel's own paging does the same kind of work, but spread over the 4 compute threads.
+Most of the machine is idle (1.6 of 4 CPUs).

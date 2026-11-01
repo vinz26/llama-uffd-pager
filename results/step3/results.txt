@@ -1,0 +1,56 @@
+Step 3: memory budget, pinned and streamed layers
+VCL 152.7.177.151 (Ubuntu 24.04.5, kernel 6.8.0-147, 4 CPUs, 7.8 GiB, 2 GB swap but the limited runs set MemorySwapMax=0), 2026-10-29
+Model: Llama-3.2-3B-Instruct-Q4_K_M.gguf
+Command: llama-completion -m MODEL -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p Hello
+Reference output: the same command without LLAMA_PAGER (out_normal.txt)
+Full logs in this folder: out_*.txt (generated text), err_*.txt (stderr). t1, t2 = tests 1 and 2;
+t3_normal, t3_pager, t3_c1024, t3_c4096 = tests 3 and 4. err_t2.txt is the run after the EAGAIN fix.
+
+== Test 1: LLAMA_PAGER=1, no budget (/usr/bin/time -v)
+OUTPUT: IDENTICAL
+eval time = 5673.60 ms / 63 runs (90.06 ms per token, 11.10 tokens per second)   [63.14 ms in an earlier run of the same test]
+[pager] faults served: 7675, MB installed: 1918, layers evicted: 0
+Maximum resident set size (kbytes): 2109960
+Non-weight memory = 2109960 KB - 1918 MB of weights = about 143 MB
+
+== Test 2: LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962, no memory limit (/usr/bin/time -v)
+First try: [pager] UFFDIO_COPY: Resource temporarily unavailable, exit 1 (fixed: EAGAIN = partial copy, D-49)
+After the fix:
+OUTPUT: IDENTICAL
+[pager] budget 962 MB: other tensors 308.2 MB, buffer 2 x 61.0 MB, pinned 8 of 28 layers (453.1 MB): 1 5 8 12 15 19 22 26
+prompt eval time = 637.25 ms / 2 tokens
+eval time = 49161.92 ms / 63 runs (780.35 ms per token, 1.28 tokens per second)
+[pager] faults served: 305240, MB installed: 75963, layers evicted: 1298
+Maximum resident set size (kbytes): 1050144
+
+== Test 3: 1105 MB cgroup limit (143 + 962), page cache cleared before each run
+systemd-run --user --scope -q -p MemoryMax=1105M -p MemorySwapMax=0 ...
+Disk reads from /proc/vmstat pgpgin, before and after each run.
+
+normal under 1105 MB: exit=0, read from disk 126844 MB
+OUTPUT: IDENTICAL
+load time = 2471.48 ms
+prompt eval time = 2213.29 ms / 2 tokens (1106.64 ms per token, 0.90 tokens per second)
+eval time = 66408.51 ms / 63 runs (1054.10 ms per token, 0.95 tokens per second)
+
+pager (LLAMA_PAGER_BUDGET_MB=962) under 1105 MB: exit=0, read from disk 76349 MB
+OUTPUT: IDENTICAL
+[pager] budget 962 MB: other tensors 308.2 MB, buffer 2 x 61.0 MB, pinned 8 of 28 layers (453.1 MB): 1 5 8 12 15 19 22 26
+load time = 2592.07 ms
+prompt eval time = 1503.97 ms / 2 tokens (751.98 ms per token, 1.33 tokens per second)
+eval time = 99725.46 ms / 63 runs (1582.94 ms per token, 0.63 tokens per second)
+[pager] faults served: 305240, MB installed: 75963, layers evicted: 1298
+
+== Test 4: chunk size 1024 KB and 4096 KB under the same limit (LLAMA_PAGER_CHUNK_KB)
+The SSH connection dropped after both runs finished, so the disk-read lines were lost; the logs were kept.
+
+chunk 1024 KB: OUTPUT: IDENTICAL
+eval time = 93608.59 ms / 63 runs (1485.85 ms per token, 0.67 tokens per second)
+[pager] faults served: 77341, MB installed: 75963, layers evicted: 1298
+
+chunk 4096 KB: OUTPUT: IDENTICAL
+eval time = 88398.03 ms / 63 runs (1403.14 ms per token, 0.71 tokens per second)
+[pager] faults served: 20415, MB installed: 75963, layers evicted: 1298
+
+Summary, ms per token under 1105 MB: normal 1054; pager 256 KB 1583, 1 MB 1486, 4 MB 1403.
+15x fewer faults, only 11% faster: the number of faults is not the main cost.

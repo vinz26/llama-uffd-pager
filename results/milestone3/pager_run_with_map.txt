@@ -1,0 +1,61 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.002.552 I llama_completion: llama backend init
+0.00.002.567 I llama_completion: load the model and apply lora adapter, if any
+[pager] on: region 1925 MB, chunk 256 KB
+[pager] layer map: 28 layers (54.0-61.0 MB each), NOT in file order, 1 split (29 pieces), 30 pages shared between neighbours; 3 other tensors, 308.2 MB
+[pager] map blk.0 63946752 9 331043360-394990112
+[pager] map blk.1 63946752 9 394990112-458936864
+[pager] map blk.2 56647680 9 1054609952-1111257632
+[pager] map blk.3 57458688 9 1153724960-1211183648
+[pager] map blk.4 63135744 9 1211183648-1274319392
+[pager] map blk.5 56647680 9 1274319392-1330967072
+[pager] map blk.6 57458688 9 1330967072-1388425760
+[pager] map blk.7 63135744 9 1388425760-1451561504
+[pager] map blk.8 56647680 9 1451561504-1508209184
+[pager] map blk.9 57458688 9 1508209184-1565667872
+[pager] map blk.10 63946752 9 458936864-522883616
+[pager] map blk.11 56647680 9 522883616-579531296
+[pager] map blk.12 56647680 9 579531296-636178976
+[pager] map blk.13 63946752 9 636178976-700125728
+[pager] map blk.14 56647680 9 700125728-756773408
+[pager] map blk.15 56647680 9 756773408-813421088
+[pager] map blk.16 63946752 9 813421088-877367840
+[pager] map blk.17 56647680 9 877367840-934015520
+[pager] map blk.18 56647680 9 934015520-990663200
+[pager] map blk.19 63946752 9 990663200-1054609952
+[pager] map blk.20 63135744 9 1111257632-1153724960 1565667872-1586336288
+[pager] map blk.21 56647680 9 1586336288-1642983968
+[pager] map blk.22 56647680 9 1642983968-1699631648
+[pager] map blk.23 63946752 9 1699631648-1763578400
+[pager] map blk.24 63946752 9 1763578400-1827525152
+[pager] map blk.25 63946752 9 1827525152-1891471904
+[pager] map blk.26 63946752 9 1891471904-1955418656
+[pager] map blk.27 63946752 9 1955418656-2019365408
+[pager] map other rope_freqs.weight 7837984 256
+[pager] map other token_embd.weight 7838240 323205120
+[pager] map other output_norm.weight 2019365408 12288
+0.00.817.793 I cmn          init: llama threadpool init, n_threads = 4
+0.02.004.946 I 
+0.02.005.034 I system_info: n_threads = 4 (n_threads_batch = 4) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.02.005.038 I 
+0.02.005.076 I sampler seed: 4294967295
+0.02.005.090 I sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.02.005.099 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.02.005.100 I generate: n_ctx = 512, n_batch = 2048, n_predict = 64, n_keep = 1
+0.02.005.100 I 
+0.06.170.343 I common_perf_print:    sampling time =      23.41 ms
+0.06.170.350 I common_perf_print:    samplers time =       7.55 ms /    66 tokens
+0.06.170.360 I common_perf_print:        load time =    1491.04 ms
+0.06.170.362 I common_perf_print: prompt eval time =      95.09 ms /     2 tokens (   47.54 ms per token,    21.03 tokens per second)
+0.06.170.365 I common_perf_print:        eval time =    4043.76 ms /    63 runs   (   64.19 ms per token,    15.58 tokens per second)
+0.06.170.366 I common_perf_print:       total time =    4165.42 ms /    65 tokens
+0.06.170.368 I common_perf_print: unaccounted time =       3.16 ms /   0.1 %      (total - sampling - prompt eval - eval) / (total)
+0.06.170.368 I common_perf_print:    graphs reused =         63
+0.06.170.369 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+[pager] faults served: 7675, MB installed: 1918

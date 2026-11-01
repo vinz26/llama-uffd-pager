@@ -1,0 +1,13 @@
+== perf_pager exit=0
+0.27.202.488 I common_perf_print: prompt eval time =    1557.53 ms /     2 tokens (  778.77 ms per token,     1.28 tokens per second)
+0.27.202.490 I common_perf_print:        eval time =   22663.32 ms /    15 runs   ( 1510.89 ms per token,     0.66 tokens per second)
+== perf_normal exit=0
+0.22.248.356 I common_perf_print: prompt eval time =    1483.04 ms /     2 tokens (  741.52 ms per token,     1.35 tokens per second)
+0.22.248.370 I common_perf_print:        eval time =   17772.48 ms /    15 runs   ( 1184.83 ms per token,     0.84 tokens per second)
+== t3_pager exit=0
+1.34.207.437 I common_perf_print: prompt eval time =    1357.67 ms /     2 tokens (  678.84 ms per token,     1.47 tokens per second)
+1.34.207.438 I common_perf_print:        eval time =   90012.65 ms /    63 runs   ( 1428.77 ms per token,     0.70 tokens per second)
+== t3_normal exit=0
+1.26.919.375 I common_perf_print: prompt eval time =    1454.40 ms /     2 tokens (  727.20 ms per token,     1.38 tokens per second)
+1.26.919.378 I common_perf_print:        eval time =   82177.72 ms /    63 runs   ( 1304.41 ms per token,     0.77 tokens per second)
+ALL DONE

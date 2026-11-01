@@ -1,0 +1,2 @@
+check: every tensor is inside exactly one piece of its own layer
+check: 30 pages shared between neighbours

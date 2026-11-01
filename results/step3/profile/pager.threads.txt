@@ -1,0 +1,21 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 43K of event 'task-clock:ppp'
+# Event count (approx.): 43258258215
+#
+# Overhead      Pid:Command        
+# ........  .......................
+#
+    46.17%   337107:llama-completio
+    14.05%   337109:llama-completio
+    13.95%   337110:llama-completio
+    13.93%   337108:llama-completio
+    11.90%   337103:llama-completio
+
+
+#
+# (Cannot load tips.txt file, please install perf!)
+#
