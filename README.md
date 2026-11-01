@@ -2,7 +2,7 @@
 
 Running LLMs larger than their memory limit. We use Linux `userfaultfd` to take over loading the model's weights from the SSD, so we can keep some layers in memory and stream the others, without changing llama.cpp's compute code.
 
-Team: Vineetha Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
+Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 
 ## Status
 - Milestone 1 (done): `tests/pager_test.c`, a userfaultfd fault handler that serves a region from a file and passes its checks.
