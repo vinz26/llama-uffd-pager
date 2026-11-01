@@ -7,18 +7,21 @@ Team: Vineetha Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 ## Status
 - Milestone 1 (done): `tests/pager_test.c`, a userfaultfd fault handler that serves a region from a file and passes its checks.
 - Milestone 2 (done): llama.cpp runs the 3B model with its weights served by our pager (`pager/`). Output is identical to the unmodified run and there is no second copy of the weights.
-- Next: eviction under a memory limit, GGUF layer map, pinning and streaming, baselines, experiments. See `PROJECT_NOTES.md`.
+- Milestone 3 (done): GGUF layer map. The pager finds each layer's bytes in the file (a layer can be in several pieces), checked against gguf-py's reader by `tests/check_layer_map.py`.
+- Step 3 (done): memory budget. The non-layer tensors and some evenly spread layers stay in memory; the rest are streamed through a 2-layer buffer and dropped with `MADV_DONTNEED`. Stays inside the budget with identical output.
+- Step 5a (done): reads with `O_DIRECT`, skipping the page cache. Under a 1105 MB limit with the 3B model, the pager with 4 MB reads takes 842 ms per token vs 1024 for unmodified llama.cpp (1.22x faster), reading 40% less from disk.
+- Next: worker threads, loading layers ahead, tripwires, 8B model, full experiments. Results so far: `results/README.md`.
 
 ## Where things are
 - `PROJECT_NOTES.md`: design, environment, results, next steps. Start here.
 - `RUNLOG.md`: every command we ran and what it showed.
 - `commands_history.txt`: the exact shell history from the VCL machine.
 - `pager/`: `llama-pager.h` (the pager) and `apply_pager_patch.py` (hooks it into llama.cpp).
-- `tests/`: `pager_test.c`, the standalone userfaultfd test.
-- `results/`: saved outputs from the baseline runs and Milestone 2.
+- `tests/`: `pager_test.c`, the standalone userfaultfd test; `check_layer_map.py`, an independent check of the layer map.
+- `results/`: logs, scripts and summaries of every experiment, plus the exact pager code each step ran with. Start with `results/README.md`.
 
 ## Reproduce Milestone 2
-Needs llama.cpp tag **b11744** and a 4-bit GGUF model (we used Llama-3.2-3B-Instruct-Q4_K_M). Neither is in this repo.
+Needs llama.cpp tag **b11744** and a 4-bit GGUF model (we used Llama-3.2-3B-Instruct-Q4_K_M). Neither is in this repo. On a fresh Ubuntu machine, `./setup.sh` does steps 1-4 and downloads the model. By hand:
 
 1. Clone llama.cpp and check out tag b11744 into `~/llama.cpp`.
 2. Copy the header: `cp pager/llama-pager.h ~/llama.cpp/src/`
@@ -31,6 +34,18 @@ LLAMA_PAGER=1 ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_
 It prints `[pager] on: ...` at the start and `[pager] faults served: ...` at the end. Without `LLAMA_PAGER=1`, llama.cpp runs unmodified.
 
 `--no-repack` is required. With repacking on, llama.cpp copies all weights at load time and the pager has no effect.
+
+## Pager settings (environment variables)
+| Variable | Default | Meaning |
+|---|---|---|
+| `LLAMA_PAGER=1` | off | turn the pager on |
+| `LLAMA_PAGER_BUDGET_MB` | no limit | memory the weights may use; turns on pinning, streaming and eviction |
+| `LLAMA_PAGER_BUFFER` | 2 | streamed layers kept in memory at once |
+| `LLAMA_PAGER_CHUNK_KB` | 256 | size of each read from the file (4096 was fastest so far) |
+| `LLAMA_PAGER_DIRECT=0` | O_DIRECT on | read through the page cache instead |
+| `LLAMA_PAGER_MAP=1` | off | print the full layer map at start-up |
+
+To run under a memory limit like the experiments: `systemd-run --user --scope -p MemoryMax=1105M -p MemorySwapMax=0 env LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 ./build/bin/llama-completion ...` (see `results/README.md`).
 
 ## Test program
 ```

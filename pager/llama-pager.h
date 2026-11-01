@@ -6,10 +6,12 @@
 //   LLAMA_PAGER_MAP=1      print the full layer map at start-up
 //   LLAMA_PAGER_BUDGET_MB  memory the weights may use (default: no limit)
 //   LLAMA_PAGER_BUFFER     streamed layers in memory at once (default 2)
+//   LLAMA_PAGER_DIRECT=0   read through the page cache instead of with O_DIRECT
 //
 // llama_pager_create() returns an empty anonymous region the size of the model
 // file. A handler thread fills it on demand: for each page fault it reads the
 // matching chunk of the file with pread() and installs it with UFFDIO_COPY.
+// Reads use O_DIRECT, which skips the kernel's page cache.
 // At start-up it also reads the GGUF header to find where each layer's bytes are
 // in the file (the layer map).
 // With a budget, the map is used to split it: the non-layer tensors are always
@@ -84,6 +86,7 @@ struct span {
 
 struct state {
     int      file_fd   = -1;
+    int      direct_fd = -1;  // the same file opened with O_DIRECT, or -1
     int      uffd      = -1;
     char *   region    = nullptr;
     size_t   file_size = 0;   // real size of the file
@@ -281,15 +284,28 @@ static void evict(int n) {
 
 // Read [off, off + len) from the file and install it in the region.
 static void serve(char * buf, size_t off, size_t len, uint64_t fault_addr) {
-    memset(buf, 0, len);                                  // zero the tail of the last page
-    size_t want = g->file_size > off ? g->file_size - off : 0;
+    size_t want = g->file_size > off ? g->file_size - off : 0;   // bytes of file data in the range
     if (want > len) want = len;
     size_t got = 0;
+    // O_DIRECT needs buf, offset and length page-aligned. They are, so ask for
+    // the whole range; the read comes back short only at the end of the file.
+    // If a read leaves us off a page boundary, finish with normal reads.
+    while (g->direct_fd >= 0 && got < want && got % PAGE == 0) {
+        ssize_t r = pread(g->direct_fd, buf + got, len - got, off + got);
+        if (r < 0) {
+            perror("[pager] O_DIRECT read, using normal reads from now on");
+            close(g->direct_fd);
+            g->direct_fd = -1;
+        }
+        if (r <= 0) break;
+        got += (size_t) r;
+    }
     while (got < want) {
         ssize_t r = pread(g->file_fd, buf + got, want - got, off + got);
         if (r <= 0) { perror("[pager] pread"); _exit(1); }
         got += (size_t) r;
     }
+    memset(buf + got, 0, len - got);                      // past the end of the file
 
     struct uffdio_copy c;
     memset(&c, 0, sizeof c);
@@ -388,6 +404,16 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
         if (v >= 1) g->buffer_n = v;
     }
 
+    // A second handle with O_DIRECT, opened through /proc like the layer map.
+    // If the filesystem refuses it, every read goes through the page cache.
+    const char * de = getenv("LLAMA_PAGER_DIRECT");
+    if (!de || de[0] != '0') {
+        char path[64];
+        snprintf(path, sizeof path, "/proc/self/fd/%d", g->file_fd);
+        g->direct_fd = open(path, O_RDONLY | O_DIRECT | O_CLOEXEC);
+        if (g->direct_fd < 0) perror("[pager] O_DIRECT open, using normal reads");
+    }
+
     // Empty region: addresses only. Read+write so UFFDIO_COPY can install pages.
     g->region = (char *) mmap(NULL, g->region_sz, PROT_READ | PROT_WRITE,
                               MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -412,7 +438,8 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
     reg.mode        = UFFDIO_REGISTER_MODE_MISSING;
     if (ioctl(uffd, UFFDIO_REGISTER, &reg) < 0) { perror("[pager] UFFDIO_REGISTER"); return MAP_FAILED; }
 
-    fprintf(stderr, "[pager] on: region %zu MB, chunk %zu KB\n", g->region_sz >> 20, chunk_kb);
+    fprintf(stderr, "[pager] on: region %zu MB, chunk %zu KB, %s reads\n", g->region_sz >> 20, chunk_kb,
+            g->direct_fd >= 0 ? "O_DIRECT" : "normal");
 
     // Without a budget the map is only printed, so the pager keeps working even
     // if it can't be built. A budget can't be split without it.

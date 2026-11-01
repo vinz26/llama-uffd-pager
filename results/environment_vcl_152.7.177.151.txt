@@ -1,0 +1,61 @@
+# VCL machine used for milestone 3, step 3 and step 5a (2026-10-29 to 2026-11-01)
+# captured 2026-11-01T14:35Z
+
+== OS / kernel
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+6.8.0-147-generic
+kvm
+
+== CPU
+CPU(s):                                  4
+Model name:                              Intel Xeon Processor (Icelake)
+Thread(s) per core:                      1
+Core(s) per socket:                      2
+Socket(s):                               2
+Flags: (has avx2, no avx512f)
+L1d cache:                               128 KiB (4 instances)
+L2 cache:                                16 MiB (4 instances)
+L3 cache:                                32 MiB (2 instances)
+NUMA node(s):                            1
+
+== Memory
+               total        used        free      shared  buff/cache   available
+Mem:           7.8Gi       638Mi       6.8Gi       9.2Mi       565Mi       7.1Gi
+Swap:          2.0Gi          0B       2.0Gi
+NAME      TYPE      SIZE USED PRIO
+/dev/dm-0 partition   2G   0B   -2
+(no swap if empty)
+
+== Disk
+NAME     SIZE ROTA MODEL TYPE
+vda      101G    1       disk
+/dev/mapper/ubuntu-root   97G   18G   75G  20% /
+ext4   rw,relatime,errors=remount-ro
+vda: logical_block_size=512 scheduler=none [mq-deadline]  read_ahead_kb=128
+
+== cgroup
+cpuset cpu io memory hugetlb pids rdma misc
+systemd 255 (255.4-1ubuntu8.18)
+
+== Toolchain
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+cmake version 3.28.3
+Python 3.12.3
+perf version 6.8.12
+
+== llama.cpp
+b11744
+7adf160c411e7a55d9ee75b5d41deb497969dac4
+ M src/llama-mmap.cpp
+?? src/llama-pager.h
+BUILD_SHARED_LIBS:BOOL=ON
+CMAKE_BUILD_TYPE:STRING=Release
+GGML_AVX2:BOOL=OFF
+GGML_AVX512:BOOL=OFF
+GGML_CPU_REPACK:BOOL=ON
+GGML_NATIVE:BOOL=ON
+GGML_OPENMP:BOOL=ON
+
+== Model
+-rw-r--r-- 1 sbangal6 mlocate 2019377696 Oct 29 17:37 /home/sbangal6/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf
+6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff  /home/sbangal6/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf

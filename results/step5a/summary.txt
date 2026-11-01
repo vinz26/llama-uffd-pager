@@ -1,0 +1,31 @@
+Step 5a: O_DIRECT reads, 2026-11-01, VCL 152.7.177.151 (4 CPUs, 7.8 GiB, 2 GB swap but MemorySwapMax=0 in all runs, disk block size 512 B)
+Model: Llama-3.2-3B-Instruct-Q4_K_M.gguf; -c 512 -ngl 0 -t 4 --temp 0 --no-repack -p Hello -n 64
+All runs under the 1105 MB limit (systemd-run --user --scope -p MemoryMax=1105M -p MemorySwapMax=0),
+page cache cleared before each run. Pager runs use LLAMA_PAGER_BUDGET_MB=962. Script: direct.sh, log: direct.log.
+Disk reads = /proc/vmstat pgpgin before and after.
+
+run          reads     chunk    ms/token   tokens/s   read from disk   faults    output
+normal       kernel    -        1024       0.98       126852 MB        -         IDENTICAL
+buf256       normal    256 KB   1572       0.64        76347 MB        305240    IDENTICAL
+dio256       O_DIRECT  256 KB   1334       0.75        76005 MB        305240    IDENTICAL
+dio1024      O_DIRECT  1 MB     1169       0.86        76020 MB         77341    IDENTICAL
+dio4096      O_DIRECT  4 MB      842       1.19        76003 MB         20415    IDENTICAL
+
+Pager with O_DIRECT and 4 MB reads: 1.22x faster than normal llama.cpp, reading 40% less.
+Peak memory (max RSS): normal 1105 MB (at the limit); pager runs 1050-1054 MB.
+
+perf_dio256 (16 tokens, under perf): 1326 ms/token. Output identical to the 16-token normal run
+(out_reference_16tok.txt); a 16-token output isn't a byte prefix of the 64-token one because
+llama-completion adds "\n\n" at the end.
+
+== Profile, O_DIRECT 256 KB (dio256.threads.txt, dio256.children.txt), compared with buffered (step3/profile)
+                                buffered        O_DIRECT
+handler share of all samples    46%             28%
+  pread                         25.8%            3.3%   page-cache work gone
+  UFFDIO_COPY                   16.4%           21.1%   now 75% of the handler's time
+    copy from our buffer         5.4%           12.4%
+  madvise                        2.5%            3.0%
+CPU busy on average             1.6 of 4        1.5 of 4 (36K samples over 24.6 s)
+The handler is no longer busy all the time (about 10 s of CPU in 24.6 s); the rest is waiting for
+the disk, one read at a time. That's why bigger reads help so much now: no readahead, so the chunk
+size is the I/O size.
