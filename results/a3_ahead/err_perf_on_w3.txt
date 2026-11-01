@@ -1,0 +1,34 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.003.876 I llama_completion: llama backend init
+0.00.003.890 I llama_completion: load the model and apply lora adapter, if any
+[pager] on: region 1925 MB, chunk 8192 KB, O_DIRECT reads, 3 workers
+[pager] layer map: 28 layers (54.0-61.0 MB each), NOT in file order, 1 split (29 pieces), 30 pages shared between neighbours; 3 other tensors, 308.2 MB
+[pager] budget 962 MB: other tensors 308.2 MB, buffer 2 x 61.0 MB, pinned 8 of 28 layers (453.1 MB): 1 5 8 12 15 19 22 26
+[pager] loading ahead: on, with tripwires
+0.00.901.167 I cmn          init: llama threadpool init, n_threads = 4
+0.01.734.663 I 
+0.01.734.806 I system_info: n_threads = 4 (n_threads_batch = 4) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.01.734.811 I 
+0.01.734.868 I sampler seed: 4294967295
+0.01.734.885 I sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.01.734.896 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.01.734.897 I generate: n_ctx = 512, n_batch = 2048, n_predict = 16, n_keep = 1
+0.01.734.901 I 
+0.08.733.018 I common_perf_print:    sampling time =       5.95 ms
+0.08.733.037 I common_perf_print:    samplers time =       1.67 ms /    18 tokens
+0.08.733.054 I common_perf_print:        load time =    1174.19 ms
+0.08.733.067 I common_perf_print: prompt eval time =     442.02 ms /     2 tokens (  221.01 ms per token,     4.52 tokens per second)
+0.08.733.090 I common_perf_print:        eval time =    6549.20 ms /    15 runs   (  436.61 ms per token,     2.29 tokens per second)
+0.08.733.102 I common_perf_print:       total time =    6998.40 ms /    17 tokens
+0.08.733.115 I common_perf_print: unaccounted time =       1.22 ms /   0.0 %      (total - sampling - prompt eval - eval) / (total)
+0.08.733.126 I common_perf_print:    graphs reused =         15
+0.08.733.138 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+[pager] faults served: 1148, MB installed: 20490, layers evicted: 339, joined a load in progress: 645, MB loaded ahead: 19668, tripwire faults: 391
+[ perf record: Woken up 10 times to write data ]
+[ perf record: Captured and wrote 3.004 MB /home/sbangal6/a3/on_w3.data (29624 samples) ]

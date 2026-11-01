@@ -1,0 +1,32 @@
+A3: loading ahead with tripwires, off vs on, and on with 1 / 2 / 3 / 4 workers, 2026-11-01, VCL 152.7.177.151
+Code: llama-pager.h in this folder. Script: a3.sh, log: a3.log.
+Model 3B Q4_K_M; -c 512 -ngl 0 -t 4 --temp 0 --no-repack -p Hello -n 64; 8 MB O_DIRECT reads (default).
+All runs under the 1105 MB limit (systemd-run --user --scope -p MemoryMax=1105M -p MemorySwapMax=0),
+page cache cleared before each run, 3 rounds in the order normal, off (3 workers), on with 1, 2, 3, 4 workers.
+Pager runs: LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 LLAMA_PAGER_WORKERS=<n> [LLAMA_PAGER_AHEAD=0].
+
+ms per token (eval)      r1      r2      r3      mean    vs normal
+normal                   1155    1061    1144    1120    1.00x
+ahead off, 3 workers      786     718     742     749    1.50x
+ahead on, 1 worker        740     766     805     770    1.45x
+ahead on, 2 workers       482     510     500     497    2.25x
+ahead on, 3 workers       447     416     407     423    2.65x
+ahead on, 4 workers       446     407     432     428    2.62x
+
+All 18 outputs (and the perf run) IDENTICAL.
+Peak memory (max RSS): normal 1131 MB; pager 1058-1083 MB (under the 1105 MB limit).
+Installed per run about 76000 MB in every pager setting. Read from disk (pgpgin):
+  ahead off 76000 MB; on, 1 worker about 94500 MB; 2 workers about 85400 MB; 3 workers about 77400 MB;
+  4 workers about 76200 MB. The extra is ranges read twice: a fault loads a range that is still queued
+  to load ahead, and the queued job later reads it again (UFFDIO_COPY then finds it there). Matters
+  with few workers (they fall behind); small with 3-4.
+Pager counters with 3 workers: about 3750 faults, 1398 tripwire faults (21 pieces x 65 passes = 1365,
+  plus a few), 1299 evictions, 75202 MB loaded ahead out of 76024 MB installed.
+
+Profile (perf, 16 tokens, 3 workers; on_w3.*): 29K samples. Top functions over all threads:
+  libgomp spin-waiting about 47% (compute threads waiting between steps and on tripwire faults),
+  ggml math about 17%, UFFDIO_COPY's copy from our buffer (_copy_from_user) 14%.
+
+Meaning: loading ahead turns the idle workers into parallel loaders: 2.65x faster than normal llama.cpp
+with 3 workers, from 1.50x without loading ahead. One worker can't keep up (no gain); 3 is the best and
+stays the default. Next costs: the copy into the region, and reading ranges twice when workers fall behind.

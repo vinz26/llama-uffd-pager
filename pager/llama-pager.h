@@ -8,6 +8,7 @@
 //   LLAMA_PAGER_BUFFER     streamed layers in memory at once (default 2)
 //   LLAMA_PAGER_DIRECT=0   read through the page cache instead of with O_DIRECT
 //   LLAMA_PAGER_WORKERS    handler threads (default 3)
+//   LLAMA_PAGER_AHEAD=0    with a budget, don't load the next streamed layer ahead
 //
 // llama_pager_create() returns an empty anonymous region the size of the model
 // file. Handler threads fill it on demand: for each page fault one of them reads
@@ -18,9 +19,11 @@
 // in the file (the layer map).
 // With a budget, the map is used to split it: the non-layer tensors are always
 // kept, some layers spread through the model are pinned (always kept), and the
-// rest are streamed. When a streamed layer starts and the buffer is full, the
-// oldest streamed layer is dropped with MADV_DONTNEED; it faults back in when
-// it's needed again.
+// rest are streamed. When a streamed layer starts, the workers drop the layer
+// before it with MADV_DONTNEED and load the next streamed layer ahead, while
+// compute works on this one. The first whole page of each piece of a layer
+// loaded ahead is left out (a tripwire): compute faults on it when it reaches
+// that layer, which tells the pager the layer has started.
 // When the program exits it prints how many faults were served.
 
 #pragma once
@@ -36,6 +39,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -46,6 +50,7 @@
 #include <fcntl.h>
 #include <linux/userfaultfd.h>
 #include <poll.h>
+#include <sys/eventfd.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/syscall.h>
@@ -87,6 +92,13 @@ struct span {
     int    layer;
 };
 
+// A range for the workers to load: [start, end) of layer `layer`.
+struct job {
+    size_t start;
+    size_t end;
+    int    layer;
+};
+
 struct state {
     int      file_fd   = -1;
     int      direct_fd = -1;  // the same file opened with O_DIRECT, or -1
@@ -97,23 +109,29 @@ struct state {
     size_t   region_sz = 0;   // file size rounded up to a whole page
     size_t   chunk     = 0;   // bytes per read
     size_t   n_workers = 3;   // handler threads (best in experiment A2)
+    int      wake_fd   = -1;  // eventfd: readable while there are jobs to load ahead
     std::atomic<unsigned long> faults{0};
     std::atomic<unsigned long> bytes{0};
     std::atomic<unsigned long> evictions{0};
-    std::atomic<unsigned long> joined{0};   // faults on a range another worker was already loading
+    std::atomic<unsigned long> joined{0};      // faults on a page that was loaded or being loaded
+    std::atomic<unsigned long> ahead_bytes{0}; // bytes loaded ahead
+    std::atomic<unsigned long> tripwires{0};   // faults on a tripwire page
 
-    // Shared by the handler threads; everything below is used under mu.
-    std::mutex          mu;
-    std::vector<size_t> in_flight;          // start offsets of ranges being loaded now
+    // Set before the workers start, read-only after.
     std::vector<layer_info>   layers;   // layers[N] = tensors named blk.N.*
     std::vector<other_tensor> others;   // everything else, in file order
     std::vector<span>         spans;    // all pieces and other tensors, in file order
+    bool              budget_on = false;  // off: every page stays once loaded
+    bool              ahead     = true;   // load the next streamed layer ahead (with a budget)
+    size_t            buffer_n  = 2;      // streamed layers in memory at once
+    std::vector<char> pinned;             // pinned[N]: layer N is never dropped
 
-    // Budget. Off: every page stays once loaded.
-    bool              budget_on = false;
-    size_t            buffer_n  = 2;    // streamed layers in memory at once
-    std::vector<char> pinned;           // pinned[N]: layer N is never dropped
-    std::vector<int>  loaded;           // streamed layers in memory, oldest first
+    // Shared by the workers; used under mu.
+    std::mutex                                 mu;
+    std::vector<std::pair<size_t, size_t>>     in_flight;   // ranges being loaded now
+    std::vector<int>  loaded;             // streamed layers in memory (or queued), oldest first
+    int               current = -1;      // streamed layer compute is in (loading ahead only)
+    std::deque<job>   jobs;               // ranges to load ahead
 };
 
 static state * g = nullptr;
@@ -122,8 +140,9 @@ static const size_t PAGE = 4096;
 static void report() {
     if (!g) return;
     fprintf(stderr, "[pager] faults served: %lu, MB installed: %lu, layers evicted: %lu, "
-            "joined a load in progress: %lu\n",
-            g->faults.load(), g->bytes.load() >> 20, g->evictions.load(), g->joined.load());
+            "joined a load in progress: %lu, MB loaded ahead: %lu, tripwire faults: %lu\n",
+            g->faults.load(), g->bytes.load() >> 20, g->evictions.load(), g->joined.load(),
+            g->ahead_bytes.load() >> 20, g->tripwires.load());
 }
 
 // Read the GGUF header and group the tensors into each layer's pieces.
@@ -282,9 +301,12 @@ static const span * find_span(size_t off) {
     return it->end > off ? &*it : nullptr;
 }
 
-// Drop a streamed layer's pages. Each piece is rounded inward to whole pages:
-// a page it only partly covers also holds a neighbour's bytes.
+// Drop a streamed layer's pages, and any of its ranges still waiting to be
+// loaded ahead. Each piece is rounded inward to whole pages: a page it only
+// partly covers also holds a neighbour's bytes. Called under mu.
 static void evict(int n) {
+    g->jobs.erase(std::remove_if(g->jobs.begin(), g->jobs.end(),
+                                 [n](const job & j) { return j.layer == n; }), g->jobs.end());
     for (const piece & p : g->layers[n].pieces) {
         const size_t s = (p.start + PAGE - 1) & ~(PAGE - 1);
         const size_t e = p.end & ~(PAGE - 1);
@@ -294,6 +316,7 @@ static void evict(int n) {
 }
 
 // Read [off, off + len) from the file and install it in the region.
+// fault_addr is the faulting address, or 0 when loading ahead.
 static void serve(char * buf, size_t off, size_t len, uint64_t fault_addr) {
     size_t want = g->file_size > off ? g->file_size - off : 0;   // bytes of file data in the range
     if (want > len) want = len;
@@ -324,79 +347,178 @@ static void serve(char * buf, size_t off, size_t len, uint64_t fault_addr) {
     c.src = (uint64_t) buf;
     c.len = len;
     if (ioctl(g->uffd, UFFDIO_COPY, &c) == 0) { g->bytes += len; return; }
-    // EEXIST: the first page is already there. EAGAIN: a later one is; the
-    // pages before it (c.copy bytes) went in.
-    if (errno != EEXIST && errno != ENOENT && errno != EAGAIN) { perror("[pager] UFFDIO_COPY"); _exit(1); }
-    if (c.copy > 0) g->bytes += c.copy;
 
     // Some pages were already there: another worker loaded an overlapping range,
-    // or eviction kept a page shared with a neighbour.
-    for (size_t p = 0; p < len; p += PAGE) {
-        struct uffdio_copy pc;
-        memset(&pc, 0, sizeof pc);
-        pc.dst = (uint64_t) g->region + off + p;
-        pc.src = (uint64_t) buf + p;
-        pc.len = PAGE;
-        if (ioctl(g->uffd, UFFDIO_COPY, &pc) == 0) g->bytes += PAGE;
-        else if (errno != EEXIST && errno != ENOENT) { perror("[pager] UFFDIO_COPY page"); _exit(1); }
+    // or eviction kept a page shared with a neighbour. Install the rest around
+    // them, skipping one page at a time only where needed. EEXIST (or ENOENT, a
+    // hole llama.cpp unmapped): the first page can't be filled. EAGAIN: the
+    // first c.copy bytes went in, then came a page that's already there.
+    size_t done = 0;
+    for (;;) {
+        if (errno != EEXIST && errno != ENOENT && errno != EAGAIN) { perror("[pager] UFFDIO_COPY"); _exit(1); }
+        if (c.copy > 0) { g->bytes += c.copy; done += c.copy; }
+        else            done += PAGE;
+        if (done >= len) break;
+        memset(&c, 0, sizeof c);
+        c.dst = (uint64_t) g->region + off + done;
+        c.src = (uint64_t) buf + done;
+        c.len = len - done;
+        if (ioctl(g->uffd, UFFDIO_COPY, &c) == 0) { g->bytes += len - done; break; }
     }
+    if (!fault_addr) return;
+    // The faulting page may have been one that was already there.
     struct uffdio_range r;
     r.start = fault_addr & ~(PAGE - 1);
     r.len   = PAGE;
     ioctl(g->uffd, UFFDIO_WAKE, &r);
 }
 
-static void handler() {
-    char * buf = (char *) aligned_alloc(PAGE, g->chunk);
-    struct pollfd pfd;
-    pfd.fd = g->uffd;
-    pfd.events = POLLIN;
-    pfd.revents = 0;
-    for (;;) {
-        if (poll(&pfd, 1, -1) <= 0) continue;
-        struct uffd_msg msg;
-        ssize_t n = read(g->uffd, &msg, sizeof msg);
-        if (n < 0 && (errno == EAGAIN || errno == EINTR)) continue;
-        if (n != (ssize_t) sizeof msg) { perror("[pager] read uffd"); _exit(1); }
-        if (msg.event != UFFD_EVENT_PAGEFAULT) continue;
-        g->faults++;
-        uint64_t addr = msg.arg.pagefault.address;
-        size_t off = ((addr - (uint64_t) g->region) / g->chunk) * g->chunk;
-        size_t end = std::min(off + g->chunk, g->region_sz);
-        {
-            // The bookkeeping is shared, so one worker at a time. Reading and
-            // copying happen outside the lock, so several ranges load at once.
-            std::lock_guard<std::mutex> lock(g->mu);
-            if (g->budget_on) {
-                if (const span * s = find_span((addr - (uint64_t) g->region) & ~(PAGE - 1))) {
-                    // A fault in a streamed layer that isn't loaded means it has just
-                    // started. Make room by dropping the oldest streamed layer.
-                    const int l = s->layer;
-                    if (l >= 0 && !g->pinned[l] &&
-                        std::find(g->loaded.begin(), g->loaded.end(), l) == g->loaded.end()) {
-                        if (g->loaded.size() >= g->buffer_n) {
-                            evict(g->loaded.front());
-                            g->loaded.erase(g->loaded.begin());
-                        }
-                        g->loaded.push_back(l);
+// The next streamed layer after layer l in compute order, wrapping around to
+// layer 0 for the next token; -1 if there is none.
+static int next_streamed(int l) {
+    const int n = (int) g->layers.size();
+    for (int k = 1; k <= n; k++) {
+        const int c = (l + k) % n;
+        if (!g->pinned[c] && g->layers[c].n_tensors > 0) return c;
+    }
+    return -1;
+}
+
+// A piece's tripwire: its first whole page. Loading ahead leaves it out, so
+// compute faults on it when it reaches the piece. (A page before it is shared
+// with a neighbour, so it may already be there.)
+static size_t tripwire(size_t piece_start) { return (piece_start + PAGE - 1) & ~(PAGE - 1); }
+
+// Queue layer n to be loaded ahead, in ranges on the same chunk grid as fault
+// reads, leaving out each piece's tripwire and the page before it. Called under mu.
+static void queue_layer(int n) {
+    for (const piece & p : g->layers[n].pieces) {
+        size_t s = tripwire(p.start) + PAGE;
+        const size_t e = (p.end + PAGE - 1) & ~(PAGE - 1);
+        while (s < e) {
+            const size_t next = std::min(e, (s / g->chunk + 1) * g->chunk);
+            g->jobs.push_back({s, next, n});
+            s = next;
+        }
+    }
+    const uint64_t one = 1;
+    if (write(g->wake_fd, &one, sizeof one) < 0) perror("[pager] eventfd write");
+}
+
+// Compute has reached streamed layer l (loading ahead). Keep l and the next
+// buffer_n - 1 streamed layers, drop the others, and queue the new ones.
+// Called under mu.
+static void layer_started(int l) {
+    g->current = l;
+    std::vector<int> keep = {l};
+    for (int c = l; keep.size() < g->buffer_n; ) {
+        c = next_streamed(c);
+        if (c < 0 || std::find(keep.begin(), keep.end(), c) != keep.end()) break;
+        keep.push_back(c);
+    }
+    for (int x : g->loaded) {
+        if (std::find(keep.begin(), keep.end(), x) == keep.end()) evict(x);
+    }
+    for (size_t k = 1; k < keep.size(); k++) {
+        if (std::find(g->loaded.begin(), g->loaded.end(), keep[k]) == g->loaded.end()) queue_layer(keep[k]);
+    }
+    g->loaded = keep;
+}
+
+// Serve one page fault at addr.
+static void handle_fault(char * buf, uint64_t addr) {
+    g->faults++;
+    const size_t page = (addr - (uint64_t) g->region) & ~(PAGE - 1);
+    // Already there: another worker installed it after this fault was queued,
+    // and its UFFDIO_COPY woke the thread. Checked first so that an old fault
+    // can't look like its layer starting again.
+    unsigned char present = 0;
+    if (mincore(g->region + page, PAGE, &present) == 0 && (present & 1)) { g->joined++; return; }
+    size_t off = page / g->chunk * g->chunk;
+    size_t end = std::min(off + g->chunk, g->region_sz);
+    {
+        // The bookkeeping is shared, so one worker at a time. Reading and
+        // copying happen outside the lock, so several ranges load at once.
+        std::lock_guard<std::mutex> lock(g->mu);
+        if (g->budget_on) {
+            if (const span * s = find_span(page)) {
+                const int l = s->layer;
+                const bool streamed = l >= 0 && !g->pinned[l];
+                if (streamed && g->ahead) {
+                    // Any fault in a streamed layer other than the current one
+                    // (normally its tripwire) means compute has reached it.
+                    if (l != g->current) layer_started(l);
+                } else if (streamed && std::find(g->loaded.begin(), g->loaded.end(), l) == g->loaded.end()) {
+                    // Without loading ahead: a streamed layer that isn't loaded has
+                    // just started. Make room by dropping the oldest streamed layer.
+                    if (g->loaded.size() >= g->buffer_n) {
+                        evict(g->loaded.front());
+                        g->loaded.erase(g->loaded.begin());
                     }
-                    // Read only this span's pages, so a neighbour's bytes aren't loaded
-                    // without being counted.
-                    off = std::max(off, s->start & ~(PAGE - 1));
-                    end = std::min(end, (s->end + PAGE - 1) & ~(PAGE - 1));
+                    g->loaded.push_back(l);
+                }
+                // Read only this span's pages, so a neighbour's bytes aren't loaded
+                // without being counted.
+                off = std::max(off, s->start & ~(PAGE - 1));
+                end = std::min(end, (s->end + PAGE - 1) & ~(PAGE - 1));
+                // A tripwire: the rest of the piece is loaded, or queued, ahead.
+                if (streamed && g->ahead && page == tripwire(s->start)) {
+                    off = page;
+                    end = page + PAGE;
+                    g->tripwires++;
                 }
             }
-            // The same page always gives the same range, so if it's in flight,
-            // another worker is loading it; its UFFDIO_COPY wakes this thread too.
-            if (std::find(g->in_flight.begin(), g->in_flight.end(), off) != g->in_flight.end()) {
-                g->joined++;
-                continue;
-            }
-            g->in_flight.push_back(off);
         }
-        serve(buf, off, end - off, addr);
-        std::lock_guard<std::mutex> lock(g->mu);
-        g->in_flight.erase(std::find(g->in_flight.begin(), g->in_flight.end(), off));
+        // Another worker is loading this page; its UFFDIO_COPY wakes this thread too.
+        for (const auto & r : g->in_flight) {
+            if (r.first <= page && page < r.second) { g->joined++; return; }
+        }
+        g->in_flight.push_back({off, end});
+    }
+    serve(buf, off, end - off, addr);
+    std::lock_guard<std::mutex> lock(g->mu);
+    g->in_flight.erase(std::find(g->in_flight.begin(), g->in_flight.end(), std::make_pair(off, end)));
+}
+
+// Take the next range to load ahead; false if there is none.
+static bool take_job(job & j) {
+    std::lock_guard<std::mutex> lock(g->mu);
+    if (g->jobs.empty()) {
+        uint64_t v;   // nothing to do: make wake_fd unreadable until more is queued
+        if (read(g->wake_fd, &v, sizeof v) < 0 && errno != EAGAIN) perror("[pager] eventfd read");
+        return false;
+    }
+    j = g->jobs.front();
+    g->jobs.pop_front();
+    g->in_flight.push_back({j.start, j.end});
+    return true;
+}
+
+static void handler() {
+    char * buf = (char *) aligned_alloc(PAGE, g->chunk);
+    struct pollfd pfd[2];
+    pfd[0].fd = g->uffd;    pfd[0].events = POLLIN; pfd[0].revents = 0;
+    pfd[1].fd = g->wake_fd; pfd[1].events = POLLIN; pfd[1].revents = 0;
+    for (;;) {
+        // Page faults first: a compute thread is waiting on each of them.
+        struct uffd_msg msg;
+        ssize_t n = read(g->uffd, &msg, sizeof msg);
+        if (n == (ssize_t) sizeof msg) {
+            if (msg.event == UFFD_EVENT_PAGEFAULT) handle_fault(buf, msg.arg.pagefault.address);
+            continue;
+        }
+        if (n >= 0 || (errno != EAGAIN && errno != EINTR)) { perror("[pager] read uffd"); _exit(1); }
+        // Then loading ahead.
+        job j;
+        if (take_job(j)) {
+            serve(buf, j.start, j.end - j.start, 0);
+            g->ahead_bytes += j.end - j.start;
+            std::lock_guard<std::mutex> lock(g->mu);
+            g->in_flight.erase(std::find(g->in_flight.begin(), g->in_flight.end(),
+                                         std::make_pair(j.start, j.end)));
+            continue;
+        }
+        poll(pfd, 2, -1);
     }
 }
 
@@ -432,6 +554,11 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
         size_t v = strtoul(e, nullptr, 10);
         if (v >= 1 && v <= 64) g->n_workers = v;
     }
+    if (const char * e = getenv("LLAMA_PAGER_AHEAD")) g->ahead = e[0] != '0';
+
+    // Wakes idle workers when ranges are queued to load ahead.
+    g->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    if (g->wake_fd < 0) { perror("[pager] eventfd"); return MAP_FAILED; }
 
     // A second handle with O_DIRECT, opened through /proc like the layer map.
     // If the filesystem refuses it, every read goes through the page cache.
@@ -479,6 +606,7 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
     if (budget_mb) {
         if (!have_map || !plan_budget(budget_mb << 20)) { errno = EINVAL; return MAP_FAILED; }
         g->budget_on = true;
+        fprintf(stderr, "[pager] loading ahead: %s\n", g->ahead ? "on, with tripwires" : "off");
     }
 
     // Started last, so the handlers see the finished map and plan. Each has its
