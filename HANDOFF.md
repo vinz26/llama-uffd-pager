@@ -110,23 +110,21 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 
 ## 7. Open problems and next tasks
 
-In rough order; the open decisions (O-...) are at the end of `decisions.md`.
+**The detailed list is in `NEXT_TASKS.md`**: for each task, why it matters, what to do, where in the code, how to check it, and an effort guess, plus a timeline to mid-December. In short:
 
-1. **8B model.** Download Llama 3.1 8B Instruct Q4_K_M (about 4.9 GB), check its map with `tests/check_layer_map.py`, measure its non-weight memory. 8B has a separate `output.weight`, so its `token_embd` (about 280 MB) is only read a few rows per token: load it on demand instead of keeping it in memory (D-41 assumed the 3B layout).
-2. **Baselines** from the proposal, not built yet: (a) llama.cpp with madvise/fadvise hints, e.g. WILLNEED on the next layer and DONTNEED behind, using the layer map (to design); (b) anonymous memory + swap: `--load-mode none` with swap allowed (8B needs a swap file bigger than VCL's 2 GB).
-3. **O-12:** a fault on a range still queued to load ahead reads it, and the queued job reads it again later (18 GB wasted per run with 1 worker, 1.4 GB with 3).
-4. **Settings experiments:** buffer of 2/3/4 layers (A5), spread vs bunched pinning (A6, needs a bunched option), 3 vs 4 compute threads (A7).
-5. **The full grid:** 3B and 8B; limits at 25/50/75/100%; unmodified, hints, swap, pager; 5 runs each, shuffled. About 180 runs, 6-10 hours of machine time; needs one reusable script.
-6. **Analysis for the report:** disk reads per token vs limit; speed vs limit; final profile; pager overhead with no limit (O-7); 3 prompts and 128-token outputs for correctness.
-7. Maybe: remove UFFDIO_COPY's copy (UFFDIO_MOVE, or minor-fault mode with a memfd and UFFDIO_CONTINUE); bare-metal runs (O-2).
-
-A natural split: one person takes 1 and 3 (pager code), the other 2 and the grid script (5); then share the runs and the analysis.
+1. **8B model** (T1, T2): download it, check its layer map, measure its non-weight memory, and load its `token_embd` on demand (8B has a separate output layer).
+2. **Fixes needed for the grid** (T3, T4): a 100% budget still streams layers; ranges queued to load ahead can be read twice (O-12).
+3. **The two missing baselines** (T5, T6): madvise/fadvise hints, and anonymous memory + swap.
+4. **Settings experiments** (T7): buffer size, pinned-layer placement, compute threads.
+5. **The full grid and the report** (T8-T10): about 180 runs with one resumable script, then charts and analysis.
+6. **Open problems** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, a known race, robustness, huge pages.
 
 ## 8. Where things are
 
 | File | What |
 |---|---|
 | `HANDOFF.md` | this file |
+| `NEXT_TASKS.md` | open problems and next tasks, in detail |
 | `README.md` | overview, reproduce steps, pager settings |
 | `pager/llama-pager.h` | the pager |
 | `pager/apply_pager_patch.py` | hooks it into llama.cpp's `llama-mmap.cpp` |

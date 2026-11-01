@@ -16,6 +16,7 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 
 ## Where things are
 - `HANDOFF.md`: current state, project setup and checks, how the pager works, how to run experiments, next tasks. **Start here.**
+- `NEXT_TASKS.md`: open problems and next tasks, in detail.
 - `decisions.md`: every design decision, with the reasons, alternatives and trade-offs; open decisions at the end.
 - `flow.md`: how the code runs (entry and exit points, threads, call order).
 - `PROJECT_NOTES.md`, `RUNLOG.md`, `commands_history.txt`: history from milestones 1-2 (notes, every command we ran, the shell history).
