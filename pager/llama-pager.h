@@ -2,15 +2,17 @@
 //
 // Turned on with the environment variable LLAMA_PAGER=1. With it unset, llama.cpp
 // behaves exactly as before.
-//   LLAMA_PAGER_CHUNK_KB   size of each read from the file (default 256)
+//   LLAMA_PAGER_CHUNK_KB   size of each read from the file (default 8192)
 //   LLAMA_PAGER_MAP=1      print the full layer map at start-up
 //   LLAMA_PAGER_BUDGET_MB  memory the weights may use (default: no limit)
 //   LLAMA_PAGER_BUFFER     streamed layers in memory at once (default 2)
 //   LLAMA_PAGER_DIRECT=0   read through the page cache instead of with O_DIRECT
+//   LLAMA_PAGER_WORKERS    handler threads (default 3)
 //
 // llama_pager_create() returns an empty anonymous region the size of the model
-// file. A handler thread fills it on demand: for each page fault it reads the
-// matching chunk of the file with pread() and installs it with UFFDIO_COPY.
+// file. Handler threads fill it on demand: for each page fault one of them reads
+// the matching chunk of the file with pread() and installs it with UFFDIO_COPY.
+// With several, different chunks load at the same time.
 // Reads use O_DIRECT, which skips the kernel's page cache.
 // At start-up it also reads the GGUF header to find where each layer's bytes are
 // in the file (the layer map).
@@ -34,6 +36,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -87,14 +90,21 @@ struct span {
 struct state {
     int      file_fd   = -1;
     int      direct_fd = -1;  // the same file opened with O_DIRECT, or -1
+    std::atomic<bool> use_direct{false};   // turned off for good after an O_DIRECT error
     int      uffd      = -1;
     char *   region    = nullptr;
     size_t   file_size = 0;   // real size of the file
     size_t   region_sz = 0;   // file size rounded up to a whole page
     size_t   chunk     = 0;   // bytes per read
+    size_t   n_workers = 3;   // handler threads (best in experiment A2)
     std::atomic<unsigned long> faults{0};
     std::atomic<unsigned long> bytes{0};
     std::atomic<unsigned long> evictions{0};
+    std::atomic<unsigned long> joined{0};   // faults on a range another worker was already loading
+
+    // Shared by the handler threads; everything below is used under mu.
+    std::mutex          mu;
+    std::vector<size_t> in_flight;          // start offsets of ranges being loaded now
     std::vector<layer_info>   layers;   // layers[N] = tensors named blk.N.*
     std::vector<other_tensor> others;   // everything else, in file order
     std::vector<span>         spans;    // all pieces and other tensors, in file order
@@ -111,8 +121,9 @@ static const size_t PAGE = 4096;
 
 static void report() {
     if (!g) return;
-    fprintf(stderr, "[pager] faults served: %lu, MB installed: %lu, layers evicted: %lu\n",
-            g->faults.load(), g->bytes.load() >> 20, g->evictions.load());
+    fprintf(stderr, "[pager] faults served: %lu, MB installed: %lu, layers evicted: %lu, "
+            "joined a load in progress: %lu\n",
+            g->faults.load(), g->bytes.load() >> 20, g->evictions.load(), g->joined.load());
 }
 
 // Read the GGUF header and group the tensors into each layer's pieces.
@@ -290,12 +301,12 @@ static void serve(char * buf, size_t off, size_t len, uint64_t fault_addr) {
     // O_DIRECT needs buf, offset and length page-aligned. They are, so ask for
     // the whole range; the read comes back short only at the end of the file.
     // If a read leaves us off a page boundary, finish with normal reads.
-    while (g->direct_fd >= 0 && got < want && got % PAGE == 0) {
+    // On an error O_DIRECT is turned off for every worker (the handle stays open,
+    // since another worker may be reading with it).
+    while (g->use_direct && got < want && got % PAGE == 0) {
         ssize_t r = pread(g->direct_fd, buf + got, len - got, off + got);
-        if (r < 0) {
+        if (r < 0 && g->use_direct.exchange(false)) {
             perror("[pager] O_DIRECT read, using normal reads from now on");
-            close(g->direct_fd);
-            g->direct_fd = -1;
         }
         if (r <= 0) break;
         got += (size_t) r;
@@ -318,7 +329,7 @@ static void serve(char * buf, size_t off, size_t len, uint64_t fault_addr) {
     if (errno != EEXIST && errno != ENOENT && errno != EAGAIN) { perror("[pager] UFFDIO_COPY"); _exit(1); }
     if (c.copy > 0) g->bytes += c.copy;
 
-    // Some pages were already there: another thread faulted on this chunk first,
+    // Some pages were already there: another worker loaded an overlapping range,
     // or eviction kept a page shared with a neighbour.
     for (size_t p = 0; p < len; p += PAGE) {
         struct uffdio_copy pc;
@@ -352,26 +363,40 @@ static void handler() {
         uint64_t addr = msg.arg.pagefault.address;
         size_t off = ((addr - (uint64_t) g->region) / g->chunk) * g->chunk;
         size_t end = std::min(off + g->chunk, g->region_sz);
-        if (g->budget_on) {
-            if (const span * s = find_span((addr - (uint64_t) g->region) & ~(PAGE - 1))) {
-                // A fault in a streamed layer that isn't loaded means it has just
-                // started. Make room by dropping the oldest streamed layer.
-                const int l = s->layer;
-                if (l >= 0 && !g->pinned[l] &&
-                    std::find(g->loaded.begin(), g->loaded.end(), l) == g->loaded.end()) {
-                    if (g->loaded.size() >= g->buffer_n) {
-                        evict(g->loaded.front());
-                        g->loaded.erase(g->loaded.begin());
+        {
+            // The bookkeeping is shared, so one worker at a time. Reading and
+            // copying happen outside the lock, so several ranges load at once.
+            std::lock_guard<std::mutex> lock(g->mu);
+            if (g->budget_on) {
+                if (const span * s = find_span((addr - (uint64_t) g->region) & ~(PAGE - 1))) {
+                    // A fault in a streamed layer that isn't loaded means it has just
+                    // started. Make room by dropping the oldest streamed layer.
+                    const int l = s->layer;
+                    if (l >= 0 && !g->pinned[l] &&
+                        std::find(g->loaded.begin(), g->loaded.end(), l) == g->loaded.end()) {
+                        if (g->loaded.size() >= g->buffer_n) {
+                            evict(g->loaded.front());
+                            g->loaded.erase(g->loaded.begin());
+                        }
+                        g->loaded.push_back(l);
                     }
-                    g->loaded.push_back(l);
+                    // Read only this span's pages, so a neighbour's bytes aren't loaded
+                    // without being counted.
+                    off = std::max(off, s->start & ~(PAGE - 1));
+                    end = std::min(end, (s->end + PAGE - 1) & ~(PAGE - 1));
                 }
-                // Read only this span's pages, so a neighbour's bytes aren't loaded
-                // without being counted.
-                off = std::max(off, s->start & ~(PAGE - 1));
-                end = std::min(end, (s->end + PAGE - 1) & ~(PAGE - 1));
             }
+            // The same page always gives the same range, so if it's in flight,
+            // another worker is loading it; its UFFDIO_COPY wakes this thread too.
+            if (std::find(g->in_flight.begin(), g->in_flight.end(), off) != g->in_flight.end()) {
+                g->joined++;
+                continue;
+            }
+            g->in_flight.push_back(off);
         }
         serve(buf, off, end - off, addr);
+        std::lock_guard<std::mutex> lock(g->mu);
+        g->in_flight.erase(std::find(g->in_flight.begin(), g->in_flight.end(), off));
     }
 }
 
@@ -390,7 +415,7 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
     g->file_size = file_size;
     g->region_sz = (file_size + PAGE - 1) & ~(PAGE - 1);
 
-    size_t chunk_kb = 256;
+    size_t chunk_kb = 8192;   // fastest under a limit with O_DIRECT (experiment A1)
     if (const char * e = getenv("LLAMA_PAGER_CHUNK_KB")) {
         size_t v = strtoul(e, nullptr, 10);
         if (v >= 4 && v % 4 == 0) chunk_kb = v;
@@ -403,6 +428,10 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
         size_t v = strtoul(e, nullptr, 10);
         if (v >= 1) g->buffer_n = v;
     }
+    if (const char * e = getenv("LLAMA_PAGER_WORKERS")) {
+        size_t v = strtoul(e, nullptr, 10);
+        if (v >= 1 && v <= 64) g->n_workers = v;
+    }
 
     // A second handle with O_DIRECT, opened through /proc like the layer map.
     // If the filesystem refuses it, every read goes through the page cache.
@@ -412,6 +441,7 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
         snprintf(path, sizeof path, "/proc/self/fd/%d", g->file_fd);
         g->direct_fd = open(path, O_RDONLY | O_DIRECT | O_CLOEXEC);
         if (g->direct_fd < 0) perror("[pager] O_DIRECT open, using normal reads");
+        else                  g->use_direct = true;
     }
 
     // Empty region: addresses only. Read+write so UFFDIO_COPY can install pages.
@@ -438,8 +468,9 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
     reg.mode        = UFFDIO_REGISTER_MODE_MISSING;
     if (ioctl(uffd, UFFDIO_REGISTER, &reg) < 0) { perror("[pager] UFFDIO_REGISTER"); return MAP_FAILED; }
 
-    fprintf(stderr, "[pager] on: region %zu MB, chunk %zu KB, %s reads\n", g->region_sz >> 20, chunk_kb,
-            g->direct_fd >= 0 ? "O_DIRECT" : "normal");
+    fprintf(stderr, "[pager] on: region %zu MB, chunk %zu KB, %s reads, %zu worker%s\n",
+            g->region_sz >> 20, chunk_kb, g->use_direct ? "O_DIRECT" : "normal",
+            g->n_workers, g->n_workers == 1 ? "" : "s");
 
     // Without a budget the map is only printed, so the pager keeps working even
     // if it can't be built. A budget can't be split without it.
@@ -450,8 +481,9 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
         g->budget_on = true;
     }
 
-    // Started last, so the handler sees the finished map and plan.
-    std::thread(handler).detach();
+    // Started last, so the handlers see the finished map and plan. Each has its
+    // own chunk-sized read buffer.
+    for (size_t i = 0; i < g->n_workers; i++) std::thread(handler).detach();
     atexit(report);
     return g->region;
 }

@@ -1,0 +1,19 @@
+fio on VCL 152.7.177.151, 2026-11-01: O_DIRECT sequential reads of the 3B model file (2 GB), 8 s each,
+time_based (the file is read again and again). fio 3.36. Raw output: *.terse (field 7 = read KiB/s).
+
+test          read size  how                    MiB/s
+bs256k_qd1    256 KB     1 at a time (psync)     2580
+bs1m_qd1      1 MB       1 at a time (psync)     3360
+bs8m_qd1      8 MB       1 at a time (psync)    12233
+bs8m_qd2      8 MB       2 at once (libaio)     21471
+bs8m_qd4      8 MB       4 at once (libaio)     24720
+bs8m_qd16     8 MB       16 at once (libaio)    25227
+bs1m_qd16     1 MB       16 at once (libaio)    24192
+bs8m_4jobs    8 MB       4 threads (psync)      24384
+
+Meaning: the virtual disk is served far faster than any SSD (probably from the host's memory), so
+it is not what limits the pager (about 1.6 GB/s) or normal llama.cpp (about 1.8 GB/s). Both are
+limited by CPU work and waiting in the kernel / pager. State this in the report: on real hardware
+the disk would matter much more.
+Command shape: fio --name=X --filename=MODEL --readonly --rw=read --direct=1 --time_based --runtime=8
+  --group_reporting --output-format=terse --bs=... --ioengine=psync|libaio [--iodepth=N] [--numjobs=4 --offset_increment=480m]

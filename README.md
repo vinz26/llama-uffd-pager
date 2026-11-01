@@ -10,7 +10,8 @@ Team: Vineetha Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - Milestone 3 (done): GGUF layer map. The pager finds each layer's bytes in the file (a layer can be in several pieces), checked against gguf-py's reader by `tests/check_layer_map.py`.
 - Step 3 (done): memory budget. The non-layer tensors and some evenly spread layers stay in memory; the rest are streamed through a 2-layer buffer and dropped with `MADV_DONTNEED`. Stays inside the budget with identical output.
 - Step 5a (done): reads with `O_DIRECT`, skipping the page cache. Under a 1105 MB limit with the 3B model, the pager with 4 MB reads takes 842 ms per token vs 1024 for unmodified llama.cpp (1.22x faster), reading 40% less from disk.
-- Next: worker threads, loading layers ahead, tripwires, 8B model, full experiments. Results so far: `results/README.md`.
+- Read size and worker threads (done): 8 MB reads (experiment A1) and 3 worker threads (A2). Under the same limit: 715 ms per token vs 1056 for unmodified llama.cpp (1.48x faster, mean of 3 runs).
+- Next: loading layers ahead, tripwires, 8B model, full experiments. Results so far: `results/README.md`.
 
 ## Where things are
 - `PROJECT_NOTES.md`: design, environment, results, next steps. Start here.
@@ -41,7 +42,8 @@ It prints `[pager] on: ...` at the start and `[pager] faults served: ...` at the
 | `LLAMA_PAGER=1` | off | turn the pager on |
 | `LLAMA_PAGER_BUDGET_MB` | no limit | memory the weights may use; turns on pinning, streaming and eviction |
 | `LLAMA_PAGER_BUFFER` | 2 | streamed layers kept in memory at once |
-| `LLAMA_PAGER_CHUNK_KB` | 256 | size of each read from the file (4096 was fastest so far) |
+| `LLAMA_PAGER_CHUNK_KB` | 8192 | size of each read from the file (8 MB was fastest, `results/a1_chunk`) |
+| `LLAMA_PAGER_WORKERS` | 3 | handler threads loading chunks at the same time (`results/a2_workers`) |
 | `LLAMA_PAGER_DIRECT=0` | O_DIRECT on | read through the page cache instead |
 | `LLAMA_PAGER_MAP=1` | off | print the full layer map at start-up |
 

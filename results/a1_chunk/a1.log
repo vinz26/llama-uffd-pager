@@ -1,0 +1,13 @@
+normal_r1 exit=0 read_MB=126856 eval="1076.16 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1131228
+dio4096_r1 exit=0 read_MB=76001 eval="786.95 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1054044
+dio8192_r1 exit=0 read_MB=76000 eval="715.53 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1058096
+dio16384_r1 exit=0 read_MB=76019 eval="738.70 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1066316
+normal_r2 exit=0 read_MB=126850 eval="1117.42 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1131224
+dio4096_r2 exit=0 read_MB=75999 eval="890.98 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1054064
+dio8192_r2 exit=0 read_MB=75999 eval="721.25 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1058032
+dio16384_r2 exit=0 read_MB=75999 eval="746.76 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1066012
+normal_r3 exit=0 read_MB=126845 eval="1070.36 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1130840
+dio4096_r3 exit=0 read_MB=76005 eval="825.48 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1053892
+dio8192_r3 exit=0 read_MB=75999 eval="761.04 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1058100
+dio16384_r3 exit=0 read_MB=75999 eval="754.78 ms per token" output=IDENTICAL Maximum resident set size (kbytes): 1066236
+ALL DONE

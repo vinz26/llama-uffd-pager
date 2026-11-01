@@ -28,6 +28,9 @@ Every experiment run so far, in order, with where its files are. Use this as the
 | 8 | 10-29 | VCL-2 | Step 3, test 4: pager read size 1 MB / 4 MB under the limit | `step3/llama-pager.h` | 1486 / 1403 ms per token; 15x fewer faults, only 11% faster | `step3/` |
 | 9 | 11-01 | VCL-2 | Profile of step 3 under the limit (perf), and 3 vs 4 compute threads | `step3/llama-pager.h` | handler thread busy almost all the time, 56% of it page-cache work from pread; 1.6 of 4 CPUs used. `-t 3`: pager 1429, normal 1304 | `step3/profile/` |
 | 10 | 11-01 | VCL-2 | Step 5a: O_DIRECT reads under the limit, 256 KB / 1 MB / 4 MB, plus profile | `step5a/llama-pager.h` | IDENTICAL; normal 1024 ms per token; pager 1334 / 1169 / **842 (1.22x faster than normal)**; pread work gone from the profile | `step5a/` |
+| 11 | 11-01 | VCL-2 | A1: read size 4 / 8 / 16 MB with O_DIRECT, 3 rounds | `a1_chunk/llama-pager.h` (= step 5a) | IDENTICAL; means: normal 1088, 4 MB 834, **8 MB 733 (1.48x)**, 16 MB 747 → default 8 MB | `a1_chunk/` |
+| 12 | 11-01 | VCL-2 | A2: worker threads 1 / 2 / 3 / 4, 8 MB reads, 3 rounds, plus profiles | `a2_workers/llama-pager.h` | IDENTICAL; means: normal 1056, 1 worker 807, 2: 748, **3: 715 (1.48x)**, 4: 729 → default 3; UFFDIO_COPY's copy is now the main cost | `a2_workers/` |
+| 13 | 11-01 | VCL-2 | fio: O_DIRECT read speed of the model file | - | 12 GB/s (8 MB, one at a time), about 25 GB/s (several at once): the disk isn't the limit | `fio_vcl2/` |
 
 **Note A:** the milestone 3 map was printed by the version just before step 3. Without `LLAMA_PAGER_BUDGET_MB` the step 3 code prints the same map, so `step3/llama-pager.h` reproduces it.
 **Note B:** `step3/llama-pager.h` is the code for every step 3 run except the very first budget run, which crashed with `UFFDIO_COPY: Resource temporarily unavailable`; that run used the same file without the EAGAIN fix (decision D-49). The file was rebuilt from the current code by undoing the step 5a edits, and its function line numbers match those recorded during step 3.
@@ -41,7 +44,8 @@ Every experiment run so far, in order, with where its files are. Use this as the
 - Time per token: llama.cpp's `eval time` line (63 runs after the first token; warmup and prompt are separate).
 
 ## Caveats to state in the report
-- **One run per setting so far**, one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token).
+- **One run per setting** up to experiment 10, **3 rounds** for A1 and A2; one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token; A2's 1-worker runs varied 757-896).
+- **The VCL disk is very fast** (12-25 GB/s, experiment 13, probably the host's memory), so these results show CPU and waiting costs, not SSD speed. On a real SSD both normal llama.cpp and the pager would be slower, and reading less (the pager's advantage) would matter more.
 - **3B model only**; the proposal's main target is 8B at a 50% limit.
 - **Virtual machines**, not bare metal; the VCL disk is virtual and may be cached by the host.
 - Two different VCL machines (experiments 1-4 vs 5-10); don't compare absolute numbers across them.

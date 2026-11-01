@@ -1,0 +1,19 @@
+A1: read size with O_DIRECT (4 / 8 / 16 MB), 2026-11-01, VCL 152.7.177.151
+Code: llama-pager.h in this folder (same as step5a). Script: a1.sh, log: a1.log.
+Model 3B Q4_K_M; -c 512 -ngl 0 -t 4 --temp 0 --no-repack -p Hello -n 64
+All runs under the 1105 MB limit (systemd-run --user --scope -p MemoryMax=1105M -p MemorySwapMax=0),
+page cache cleared before each run, 3 rounds in the order normal, 4 MB, 8 MB, 16 MB.
+Pager runs: LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 LLAMA_PAGER_CHUNK_KB=<size>.
+
+ms per token (eval)   r1      r2      r3      mean    vs normal
+normal                1076    1117    1070    1088    1.00x
+O_DIRECT 4 MB          787     891     825     834    1.30x
+O_DIRECT 8 MB          716     721     761     733    1.48x
+O_DIRECT 16 MB         739     747     755     747    1.46x
+
+Disk read per run: normal about 126850 MB; pager about 76000 MB (all sizes).
+Peak memory (max RSS, KB): normal 1131k; 4 MB 1054k; 8 MB 1058k; 16 MB 1066k
+  (bigger read buffer = more memory).
+Output: all 12 IDENTICAL.
+
+Choice: 8 MB becomes the default read size (D-59). 16 MB is no faster and uses 8 MB more per worker.
