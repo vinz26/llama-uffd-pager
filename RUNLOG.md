@@ -1,5 +1,7 @@
 # Run log: everything we ran (CSC 501 pager project)
 
+> **History:** this log covers milestones 1-2 (up to 2026-10-22). Later experiments are saved in `results/`, indexed in `results/README.md`.
+
 Machine: NCSU VCL VM (KVM), kernel 6.8.0-54-generic, about 7.8 GB RAM, 4 CPUs, cgroup v2, sudo available.
 llama.cpp tag b11744 in `~/llama.cpp`. Model `~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf` (about 2 GB).
 

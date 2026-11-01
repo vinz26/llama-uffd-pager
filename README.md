@@ -15,9 +15,10 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - Next: 8B model, the madvise/fadvise and swap baselines, the full experiment grid. Results so far: `results/README.md`.
 
 ## Where things are
-- `PROJECT_NOTES.md`: design, environment, results, next steps. Start here.
-- `RUNLOG.md`: every command we ran and what it showed.
-- `commands_history.txt`: the exact shell history from the VCL machine.
+- `HANDOFF.md`: current state, how to set up a VCL machine, how the pager works, how to run experiments, next tasks. **Start here.**
+- `decisions.md`: every design decision, with the reasons, alternatives and trade-offs; open decisions at the end.
+- `flow.md`: how the code runs (entry and exit points, threads, call order).
+- `PROJECT_NOTES.md`, `RUNLOG.md`, `commands_history.txt`: history from milestones 1-2 (notes, every command we ran, the shell history).
 - `pager/`: `llama-pager.h` (the pager) and `apply_pager_patch.py` (hooks it into llama.cpp).
 - `tests/`: `pager_test.c`, the standalone userfaultfd test; `check_layer_map.py`, an independent check of the layer map.
 - `results/`: logs, scripts and summaries of every experiment, plus the exact pager code each step ran with. Start with `results/README.md`.

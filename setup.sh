@@ -19,7 +19,7 @@ LLAMA_DIR="${LLAMA_DIR:-$HOME/llama.cpp}"
 LLAMA_TAG="b11744"
 MODEL_DIR="${MODEL_DIR:-$HOME/models}"
 MODEL_FILE="Llama-3.2-3B-Instruct-Q4_K_M.gguf"
-# CHECK: this is the usual place for this file. If the download fails, put the
+# This URL worked on 2026-10-29. If the download fails, put the
 # URL you used originally here (see commands_history.txt).
 MODEL_URL="${MODEL_URL:-https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/$MODEL_FILE}"
 

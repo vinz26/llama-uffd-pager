@@ -1,5 +1,7 @@
 # CSC 501 project notes: layer-aware user-space pager for llama.cpp
 
+> **History:** these notes were written during milestones 1-2 (up to 2026-10-22) and are not updated any more. For the current state see `HANDOFF.md`; for design decisions see `decisions.md`.
+
 Last updated: 2026-10-22. Written so another person (or another Claude) can pick up the project.
 
 ## Project in one paragraph
