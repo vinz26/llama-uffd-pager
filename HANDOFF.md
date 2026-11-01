@@ -28,12 +28,12 @@ The pager reads 40% less from disk than the kernel (76 GB vs 127 GB per run): th
 
 **What's left** is mostly evaluation (section 7): the 8B model, two missing baselines, and the full grid of runs (the proposal's ≥2x goal is for 8B at the 50% limit; only 3B is measured so far).
 
-## 2. Start on a fresh VCL machine (about 15 minutes)
+## 2. Set up a machine for the project (about 15 minutes)
 
-1. Reserve the **Ubuntu 24.04** image (kernel 6.8, which all our results use; the 22.04 image has kernel 5.15 and wasn't tested). Click **Connect!** and log in with SSH.
-2. Get the repo onto the machine: `git clone git@github.com:vinz26/llama-uffd-pager.git` (needs an SSH key that GitHub knows; or clone on your laptop and copy it over with `git bundle` + `scp`).
-3. Inside `tmux` (a dropped connection then doesn't kill the build): `cd llama-uffd-pager && bash setup.sh`. It installs tools, clones llama.cpp at **b11744**, copies `pager/llama-pager.h` into it, patches `src/llama-mmap.cpp`, builds, and downloads the 3B model.
-4. Check it works:
+All our results use the **Ubuntu 24.04** VCL image (kernel 6.8); the 22.04 image has kernel 5.15 and wasn't tested.
+
+1. With the repo on the machine, run `bash setup.sh` from the repo, inside `tmux`. It installs tools, clones llama.cpp at **b11744**, copies `pager/llama-pager.h` into it, patches `src/llama-mmap.cpp`, builds, and downloads the 3B model.
+2. Check it works:
 ```
 cd ~/llama.cpp
 M=~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf
@@ -44,7 +44,7 @@ cmp ~/out_normal.txt ~/out_pager.txt && echo IDENTICAL
 grep "^\[pager\]" ~/err_pager.txt
 ```
    Expect `IDENTICAL` and `[pager] on: region 1925 MB, chunk 8192 KB, O_DIRECT reads, 3 workers`.
-5. Check it under a memory limit (the setup of all our experiments):
+3. Check it under a memory limit (the setup of all our experiments):
 ```
 sync; sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
 systemd-run --user --scope -q -p MemoryMax=1105M -p MemorySwapMax=0 \
@@ -53,7 +53,7 @@ cmp ~/out_normal.txt ~/out_lim.txt && echo IDENTICAL
 grep -E " eval time|^\[pager\]" ~/err_lim.txt
 ```
    Expect `IDENTICAL`, `loading ahead: on, with tripwires`, and about 420 ms per token on a machine like ours.
-6. Optional, for profiling: `sudo apt-get install linux-tools-common linux-tools-$(uname -r)` and `sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0`.
+4. Optional, for profiling: `sudo apt-get install linux-tools-common linux-tools-$(uname -r)` and `sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0`.
 
 To change the pager: edit `pager/llama-pager.h` in the repo, `cp` it to `~/llama.cpp/src/`, then `cmake --build build -j4 --target llama-completion` in `~/llama.cpp`. The patch to `llama-mmap.cpp` never needs redoing.
 
@@ -100,7 +100,6 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 
 ## 6. Pitfalls we hit
 
-- **VCL "Connection refused"** usually means your IP changed (e.g. you joined the VPN): click **Connect!** on the reservation again. A reservation is a fresh machine each time; re-run `setup.sh`.
 - `--no-mmap` doesn't exist at b11744; for weights in ordinary memory use `--load-mode none`.
 - With `MemorySwapMax=0`, the pager's memory can't be swapped or reclaimed, so going over the limit kills the process. The worker read buffers (8 MB each) count against the limit but not the budget.
 - `pgrep -f llama-completion` inside an SSH command matches the SSH command itself; use `pgrep -x llama-completio` (process names are cut to 15 characters).

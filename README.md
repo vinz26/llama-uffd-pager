@@ -15,7 +15,7 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - Next: 8B model, the madvise/fadvise and swap baselines, the full experiment grid. Results so far: `results/README.md`.
 
 ## Where things are
-- `HANDOFF.md`: current state, how to set up a VCL machine, how the pager works, how to run experiments, next tasks. **Start here.**
+- `HANDOFF.md`: current state, project setup and checks, how the pager works, how to run experiments, next tasks. **Start here.**
 - `decisions.md`: every design decision, with the reasons, alternatives and trade-offs; open decisions at the end.
 - `flow.md`: how the code runs (entry and exit points, threads, call order).
 - `PROJECT_NOTES.md`, `RUNLOG.md`, `commands_history.txt`: history from milestones 1-2 (notes, every command we ran, the shell history).
