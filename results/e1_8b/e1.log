@@ -1,0 +1,11 @@
+nohup: ignoring input
+vclvm178-254.vcl.ncsu.edu
+6.8.0-54-generic
+Fri Nov  6 08:34:45 PM EST 2026
+normal_r1 exit=0 read_MB=207666 eval="4920.40 ms per token" output=IDENTICAL peak_KB=2579304 | 
+pager_r1 exit=0 read_MB=130830 eval="1941.00 ms per token" output=IDENTICAL peak_KB=2187604 | faults served: 3445, MB installed: 128795, layers evicted: 1011, joined a load in progress: 1861, MB loaded ahead: 126970, tripwire faults: 1098
+normal_r2 exit=0 read_MB=207566 eval="4687.52 ms per token" output=IDENTICAL peak_KB=2579436 | 
+pager_r2 exit=0 read_MB=130688 eval="1919.60 ms per token" output=IDENTICAL peak_KB=2187480 | faults served: 3381, MB installed: 128795, layers evicted: 1011, joined a load in progress: 1819, MB loaded ahead: 126970, tripwire faults: 1098
+normal_r3 exit=0 read_MB=207488 eval="4980.87 ms per token" output=IDENTICAL peak_KB=2579396 | 
+pager_r3 exit=0 read_MB=130372 eval="2025.90 ms per token" output=IDENTICAL peak_KB=2187588 | faults served: 3115, MB installed: 128795, layers evicted: 1011, joined a load in progress: 1598, MB loaded ahead: 126970, tripwire faults: 1098
+[pager] budget 2346 MB: other tensors 692.8 MB, buffer 2 x 132.5 MB, pinned 10 of 32 layers (1232.2 MB): 1 4 8 11 14 17 20 24 27 30

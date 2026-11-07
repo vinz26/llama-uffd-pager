@@ -260,7 +260,18 @@ static bool plan_budget(size_t budget) {
     const size_t N = L.size();
     size_t other_b = 0, max_b = 0;
     for (const other_tensor & t : g->others) other_b += t.size;
-    for (const layer_info & l : L) max_b = std::max(max_b, l.bytes);
+    size_t layers_b = 0;
+    for (const layer_info & l : L) { max_b = std::max(max_b, l.bytes); layers_b += l.bytes; }
+
+    // Everything fits: pin every layer. Nothing is streamed, so no buffer is needed.
+    if (budget >= other_b + layers_b) {
+        g->pinned.assign(N, 1);
+        fprintf(stderr, "[pager] budget %zu MB: other tensors %.1f MB, no buffer, "
+                "pinned %zu of %zu layers (%.1f MB): all\n",
+                budget >> 20, other_b / 1048576.0, N, N, layers_b / 1048576.0);
+        return true;
+    }
+
     const size_t need = other_b + g->buffer_n * max_b;
     if (budget < need) {
         fprintf(stderr, "[pager] budget %zu MB is too small: the other tensors and the buffer "
