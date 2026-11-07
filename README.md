@@ -12,11 +12,15 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - Step 5a (done): reads with `O_DIRECT`, skipping the page cache. Under a 1105 MB limit with the 3B model, the pager with 4 MB reads takes 842 ms per token vs 1024 for unmodified llama.cpp (1.22x faster), reading 40% less from disk.
 - Read size and worker threads (done): 8 MB reads (experiment A1) and 3 worker threads (A2). Under the same limit: 715 ms per token vs 1056 for unmodified llama.cpp (1.48x faster, mean of 3 runs).
 - Loading ahead with tripwires (done): while compute works on a streamed layer, the workers load the next one; a page left out of each layer (a tripwire) tells the pager when compute reaches it. Under the same limit: 423 ms per token vs 1120 for unmodified llama.cpp (2.65x faster, mean of 3 runs, 3B model).
-- Next: 8B model, the madvise/fadvise and swap baselines, the full experiment grid. Results so far: `results/README.md`.
+- 100% budget (done): if the budget covers all the weights, every layer is pinned and nothing is streamed.
+- 8B model and experiment grid (done): 108 runs across 2 models, 4 memory limits plus no limit, and 3 systems (unmodified, swap, pager), all with identical output. **8B at the 50% limit: 1729 ms per token vs 4630 for unmodified llama.cpp (2.68x faster, mean of 3 runs), which meets the proposal's goal of at least 2x.**
+- Next: rerun the side-by-side version run (E2) and the longer correctness runs (E3), make the charts, and write the report. The deadline is November 10, 2026. Results so far: `results/README.md`.
 
 ## Where things are
 - `HANDOFF.md`: current state, project setup and checks, how the pager works, how to run experiments, next tasks. **Start here.**
-- `NEXT_TASKS.md`: open problems and next tasks, in detail.
+- `PLAN.md`: current status, next steps, and the 4-day plan.
+- `NEXT_TASKS.md`: open problems and next tasks, in detail, with their status.
+- `scripts/`: `run_grid.sh` runs the experiment grid; `collect.py` turns it into a CSV and summary table.
 - `decisions.md`: every design decision, with the reasons, alternatives and trade-offs; open decisions at the end.
 - `flow.md`: how the code runs (entry and exit points, threads, call order).
 - `PROJECT_NOTES.md`, `RUNLOG.md`, `commands_history.txt`: history from milestones 1-2 (notes, every command we ran, the shell history).
@@ -25,7 +29,7 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - `results/`: logs, scripts and summaries of every experiment, plus the exact pager code each step ran with. Start with `results/README.md`.
 
 ## Reproduce Milestone 2
-Needs llama.cpp tag **b11744** and a 4-bit GGUF model (we used Llama-3.2-3B-Instruct-Q4_K_M). Neither is in this repo. On a fresh Ubuntu machine, `./setup.sh` does steps 1-4 and downloads the model. By hand:
+Needs llama.cpp tag **b11744** and a 4-bit GGUF model (we used Llama-3.2-3B-Instruct-Q4_K_M, and Meta-Llama-3.1-8B-Instruct-Q4_K_M for the grid). Neither is in this repo. On a fresh Ubuntu machine, `./setup.sh` does steps 1-4 and downloads the model. By hand:
 
 1. Clone llama.cpp and check out tag b11744 into `~/llama.cpp`.
 2. Copy the header: `cp pager/llama-pager.h ~/llama.cpp/src/`

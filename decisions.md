@@ -567,25 +567,53 @@ Template:
   - With 1-2 workers the disk reads exceed what's installed (94.5 and 85.4 GB vs 76 GB): a fault loads a range that's still queued, and the queued job reads it again later (O-12). Small with 3 workers (77.4 GB).
   - Profile (3 workers): compute threads spin-wait in libgomp about 47% of samples; UFFDIO_COPY's copy 14%; ggml math 17%.
   - Details: `results/a3_ahead/summary.txt`.
-- On the proposal's success test: 2.65x on the **3B** model at the 50% limit with identical output. The test itself is for **8B**, not measured yet.
+- On the proposal's success test: 2.65x on the **3B** model at the 50% limit with identical output. The test itself is for **8B**, not measured yet. (Measured since: see "Grid results" below.)
+
+### D-66: At a full budget, pin every layer and reserve no buffer (resolves O-13)
+- Decision: if the budget covers all the weights (other tensors + all layers), `plan_budget` pins every layer and reserves no streaming buffer.
+- Why: nothing is streamed in that case, so a buffer only wasted budget, and the 100% runs kept evicting layers.
+- Alternatives: leave it as it was and report the 100% runs as streaming. Rejected: the 100% runs should show the pager with nothing to evict.
+- Trade-offs: one more case in `plan_budget`. It stops evictions but doesn't make the pager faster than unmodified at 100% (grid: 0.90x on 3B, 0.73x on 8B).
+- Checked: `pinned 28 of 28` on 3B and `pinned 32 of 32` on 8B, 0 evictions, identical output.
+- Source: while building
+
+### D-67: Budget percentages are of the whole file; non-weight memory measured again (resolves O-14)
+- Decision: X% means X% of the region, the whole file including its header (3B 1925 MB, 8B 4692 MB). Non-weight memory is peak memory with the pager and no budget minus the MB installed, measured with the current code: 3B 166 MB, 8B 179 MB.
+- Why: it matches the earlier 3B runs. The old 143 MB was measured before the 3 x 8 MB read buffers existed.
+- Alternatives: percentages of the tensor bytes only (under 0.5% different).
+- Trade-offs: the 3B 50% limit is now 1128 MB, not 1105 MB, so grid numbers aren't directly comparable with A3. The report should state the definition.
+- Source: while building
+
+### D-68: Cut the scope for the November 10 deadline
+- Decision: keep the 8B model, the 100% fix, the swap baseline, the grid script, and the side-by-side and correctness runs. Cut the hints baseline (T5), the fix for ranges read twice (T4, O-12), the settings experiments (T7, so the defaults stay), and the extras (P1-P6). Do `token_embd` on demand (T2) only if 8B came in near or below 2x; it came in at 2.48x and then 2.68x, so T2 wasn't done. Use 3 runs per setting, not 5.
+- Why: the deadline left about 4 days. See `PLAN.md`.
+- Trade-offs: the proposal promised the hints baseline, 5 runs per setting and wider correctness testing. The report must say so, and must say the huge-page idea wasn't tried.
+- Source: notes
+
+### Grid results
+- E1, the first 8B result (2026-11-06, 3 rounds, all IDENTICAL), at the 50% limit: normal 4863, pager 1962 ms per token (2.48x).
+- Grid (2026-11-06 to 11-07, 108 runs on one machine, all IDENTICAL): **8B at 50%: normal 4630, pager 1729 ms per token (2.68x). The proposal's success test is met.**
+- Other pager results against unmodified: 8B 1.91x at 25%, 2.97x at 75%; 3B 2.10x at 25%, 2.48x at 50%, 3.64x at 75%. At 100% and no limit the pager is slower (0.73x to 0.90x).
+- Swap is slower than unmodified at every limit below 100%, 8B at 25% most of all (24501 ms per token, 0.18x).
+- Full table: `results/README.md`.
 
 ---
 
 ## Open decisions (not made yet)
 
 - **O-1:** ~~how to detect that a layer has started: tripwire pages (proposal) or a one-line hook in llama.cpp (fallback in notes).~~ Resolved 2026-11-01: tripwire pages (D-62).
-- **O-2:** VCL or bare metal for the final numbers.
-- **O-3:** 8B model, or 3B only. Now likely 8B too, since the deadline moved (O-4).
-- **O-4:** ~~deadline: second week of November or Dec 1.~~ Resolved 2026-10-29: pushed to mid-December. Plan to extend the project.
-- **O-6:** which extensions to add beyond the proposal.
-- **O-7:** generation is slower with the pager even when nothing faults (2026-10-29, VCL 152.7.177.151, 3B, 64 tokens, "Hello"). ms per token: normal mmap about 63 (62.5-65.1, one outlier 89.4); `--load-mode none` (weights in ordinary program memory) about 68 (65.7-70.1); pager about 71-90. No huge pages in either case, single NUMA node. So part of the gap comes with ordinary anonymous memory in general, and the pager adds more. Needs more runs to separate from noise. A guess, not tested: the physical layout of the pages. Related to the professor's page-layout question (D-04).
+- **O-2:** VCL or bare metal for the final numbers. Update 2026-11-07: the grid ran on VCL, and bare metal wasn't tried. State this in the report.
+- **O-3:** ~~8B model, or 3B only. Now likely 8B too, since the deadline moved (O-4).~~ Resolved 2026-11-07: both were run.
+- **O-4:** ~~deadline: second week of November or Dec 1. Resolved 2026-10-29: pushed to mid-December. Plan to extend the project.~~ Corrected 2026-11-06: the deadline is November 10, 2026 (D-68).
+- **O-6:** ~~which extensions to add beyond the proposal.~~ Resolved: none, for the deadline (D-68). They go in the report as future work.
+- **O-7:** (Update 2026-11-07: the grid confirms the gap across 6 runs per setting: with no limit, 3B 160 vs 191 and 8B 387 vs 458 ms per token, unmodified vs pager, with large noise. The cause wasn't investigated.) generation is slower with the pager even when nothing faults (2026-10-29, VCL 152.7.177.151, 3B, 64 tokens, "Hello"). ms per token: normal mmap about 63 (62.5-65.1, one outlier 89.4); `--load-mode none` (weights in ordinary program memory) about 68 (65.7-70.1); pager about 71-90. No huge pages in either case, single NUMA node. So part of the gap comes with ordinary anonymous memory in general, and the pager adds more. Needs more runs to separate from noise. A guess, not tested: the physical layout of the pages. Related to the professor's page-layout question (D-04).
 - **O-8:** ~~store each layer as a list of contiguous pieces instead of one [start, end) range (needed because of layer 20), and count shared pages between neighbours in file order.~~ Done 2026-10-29: D-37, D-38, D-39.
 - **O-9:** ~~what eviction does with a piece's shared first and last page: leave them in memory (up to 2 extra pages per piece, 8 KB) or drop them and let the neighbour fault them back. Decide when eviction is built.~~ Resolved 2026-10-29: leave them (D-45).
 - **O-10:** the single handler thread serves about 1.5 GB/s even when the file is in RAM (pread + memset + UFFDIO_COPY, 256 KB at a time; test 2), and about 0.84 GB/s under the limit even with 4 MB reads (test 4). Bigger reads barely help, so per-fault cost isn't the main problem. Measured 2026-11-01 (D-51): one handler thread doing all the kernel work; over half of it is page-cache overhead from ordinary pread. Proposed order (not decided): (1) O_DIRECT reads, which skip the page cache (no adding, charging, reclaiming or copying out); (2) several worker threads, to spread the reads and UFFDIO_COPY over the idle CPUs; (3) loading ahead; (4) maybe UFFDIO_MOVE (newer kernels; check 6.8 has it) to move pages into the region instead of copying them. Update 2026-11-01: (1) done (D-52), 1.22x faster than normal with 4 MB reads. Now the handler waits on the disk one read at a time, and UFFDIO_COPY's copy is its biggest CPU cost. Update after A2: (2) done, small gain; the disk turned out not to be the limit (fio: 12-25 GB/s). The remaining cost is UFFDIO_COPY's copy plus compute and loading taking turns. Next: (3) loading ahead. Later, to remove the copy itself: UFFDIO_MOVE, or the minor-fault mode (weights in a memfd, installed with UFFDIO_CONTINUE without copying).
-- **O-12:** a fault on a range that's queued to load ahead (not yet in flight) loads it, and the queued job reads it again later. Fix: when a fault's range matches a queued job, remove the job (or have the fault take it). Wasted 18 GB per run with 1 worker, 1.4 GB with 3 (A3).
-- **O-13:** at a 100% budget `plan_budget` still reserves the streaming buffer, so it can't pin every layer (3B: 308 + 122 + 1610 = 2040 MB needed vs 1918 MB of weights) and keeps streaming some. Fix: if the budget covers all weights, pin everything with no buffer (`NEXT_TASKS.md` T3).
-- **O-14:** which "weights" the budget percentages refer to. So far 50% = 962 MB = half of the 1925 MB region (the whole file, header included); the tensors are 1918 MB. Under 0.5% apart; pick one for the grid and say so in the report.
+- **O-12:** a fault on a range that's queued to load ahead (not yet in flight) loads it, and the queued job reads it again later. Fix: when a fault's range matches a queued job, remove the job (or have the fault take it). Wasted 18 GB per run with 1 worker, 1.4 GB with 3 (A3). Update 2026-11-07: not fixed, cut for the deadline (D-68); report it as a known issue.
+- **O-13:** ~~at a 100% budget `plan_budget` still reserves the streaming buffer, so it can't pin every layer (3B: 308 + 122 + 1610 = 2040 MB needed vs 1918 MB of weights) and keeps streaming some. Fix: if the budget covers all weights, pin everything with no buffer (`NEXT_TASKS.md` T3).~~ Resolved 2026-11-06: D-66.
+- **O-14:** ~~which "weights" the budget percentages refer to. So far 50% = 962 MB = half of the 1925 MB region (the whole file, header included); the tensors are 1918 MB. Under 0.5% apart; pick one for the grid and say so in the report.~~ Resolved 2026-11-06: the whole file (D-67).
 - **O-11:** (resolved 2026-11-01: 8 MB, D-59) default chunk size. 256 KB now; with O_DIRECT, 4 MB was much faster (842 vs 1334 ms per token). Try 8 and 16 MB, then set the default. Bigger chunks don't break the budget, since reads are cut at span edges (D-46).
-- **O-5:** how to split the memory budget: how many pinned layers, and which ones.
+- **O-5:** how to split the memory budget: how many pinned layers, and which ones. Update 2026-11-07: the settings experiments were cut (D-68), so the grid uses the defaults: a 2-layer buffer and evenly spread pinned layers.
   - Spread vs bunched (2026-10-29, corrected after simulation): spreading was never worse. A simple simulation (3B, 28 layers, 10 pinned, compute 2.3 ms per layer) gave, with a 2-layer buffer: fast disk (7 ms per layer) spread 126 ms vs bunched 139.6 ms per token (bunched about 11% slower); slow disk (28 ms per layer) no difference. With a 3-layer buffer the fast-disk gap shrinks to about 5%. So buffer size matters as much as placement: a bigger buffer vs more pinned layers is a real trade-off. Plan: default to spread, make placement and buffer size settings, and measure.
   - The tied output head (token_embd, probably about 300 MB, read in full every token) is a separate, bigger pin-or-stream choice. Get its exact size from the layer map.

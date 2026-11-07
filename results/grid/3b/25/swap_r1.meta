@@ -1,0 +1,10 @@
+exit=0
+seconds=280
+read_mb=127761
+swapin_pages=32121714
+swapout_pages=589524
+memory_limit=647M
+budget_mb=481
+host=vclvm178-254.vcl.ncsu.edu
+kernel=6.8.0-54-generic
+finished=2026-11-06T23:38:07-05:00

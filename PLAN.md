@@ -1,10 +1,37 @@
 # Project status and plan: what is done, what comes next
 
-Written 2026-11-06, from all 8 Markdown files, the pager code, the git history and a look at the current VCL machine. No experiments were re-run for this doc.
+Written 2026-11-06, from all 8 Markdown files, the pager code, the git history and a look at the VCL machine in use that day. Status updated 2026-11-07.
+
+## Status on 2026-11-07 (read this first)
+
+**The main goal is met.** 8B at the 50% limit: pager 1729 ms per token, unmodified 4630, so **2.68x faster** (mean of 3 runs, identical output). All results are in `results/README.md`.
+
+| Work | State |
+|---|---|
+| 8B model (T1) | Run and measured. No layer-map check or sha256 was saved, so do both while setting up the new machine |
+| 100% budget fix (T3) | Done: every layer pinned, 0 evictions, on both models |
+| Swap baseline (T6) | Done, as part of the grid |
+| Grid script and collector (T8) | Done |
+| Pilot | Done: 14 runs, `results/pilot/` |
+| Grid | Done: all 84 planned runs plus 24 extra, 108 in total, all finished with identical output. `results/grid/` |
+| `token_embd` on demand (T2) | Not done, and not needed for the goal |
+| E2, side-by-side version run | **No results.** Only the script exists |
+| E3, longer correctness runs | **No results.** Only the script exists |
+| Charts and report | Not started |
+
+**We lost access to the machine the grid ran on (`vclvm178-254`).** Its `/home` is gone, including the llama.cpp build and both models. Everything on the network drive survived, including the grid. E2 and E3 only copy their results to the drive when they finish, so we can't tell whether they ever ran.
+
+**Next steps:**
+1. Run `scripts/collect.py` to create `results/grid/grid.csv`, then commit `results/grid/`, which isn't in git yet.
+2. Set up the new machine (`vclvm176-225`): run `setup.sh`, then download 8B, which `setup.sh` doesn't do. Save both models' sha256.
+3. Change `e2.sh` and `e3.sh` to copy results to the drive after every run. Copy `results/grid/3b/nolimit/normal_r1.out` to `~/grid/3b/nolimit/`, which E2 needs as its reference. Then run both.
+4. Make the charts and write the report, starting now, since the main results are final.
+
+**The report must say:** the hints baseline wasn't built. Correctness testing is narrower than the proposal promised. The huge-page idea wasn't tried. Each setting has 3 runs, or 6 for some, not the 5 the proposal asks for. The pager is slower when memory isn't tight (0.73x to 0.90x at 100% and no limit). 8B at the 25% limit reached 1.91x, below 2x. E2 and E3 ran on a different machine from the grid.
 
 ## Deadline update: 4-day plan (follow this one)
 
-**The deadline is November 10, 2026.** This section replaces the order and timeline in sections 6 and 7. Those sections assumed mid-December, so use them only for detail on a task. `decisions.md` O-4 still says mid-December and needs correcting.
+**The deadline is November 10, 2026.** This section replaces the order and timeline in sections 6 and 7. Those sections assumed mid-December, so use them only for detail on a task.
 
 ### What we keep and what we cut
 
@@ -26,35 +53,37 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 - 2 models x 4 limits (25/50/75/100%) x 3 systems (unmodified, swap, pager) x 3 runs = 72 runs.
 - No-limit unmodified and no-limit pager x 3 runs x 2 models = 12 runs.
 - **Total: 84 runs**, roughly 3-5 hours if the earlier estimate holds. A run that hits its time limit is reported as "too slow", not re-run.
-- Correctness: every grid run is compared with unmodified output. Add one longer run (`-n 128`, longer prompt) per model at the 50% limit. The report must say this is narrower than the proposal promised.
+- **What actually ran:** all 84, plus 3 more rounds (24 runs) of unmodified and pager at 100% and no limit, 108 in total. The grid took about 4.5 hours, and no run hit the time limit. The command for the extra rounds wasn't saved.
+- Correctness: every grid run is compared with unmodified output. Add one longer run (`-n 128`, longer prompt) per model at the 50% limit. The report must say this is narrower than the proposal promised. `e3.sh` goes further than this: 2 prompts per model at the 25% and 50% limits.
 
 ### Schedule
 
-| When | Work | Done when |
-|---|---|---|
-| **Fri Nov 6, tonight** | Setup, 3B check on this machine, 8B layer map, non-weight memory for both models, T3 fix | This machine's 3B number is recorded and the budgets are written down |
-| **Sat Nov 7, morning** | **First 8B result:** 50% limit, unmodified vs pager, 3 rounds. T2 only if needed | We know whether 2x is reached |
-| **Sat Nov 7, afternoon** | Grid script, collector, swap setup, pilot of 1 run per setting | Pilot results look right |
-| **Sat Nov 7, night** | Freeze the code and start the grid | Grid running detached with `nohup` |
-| **Sun Nov 8** | Finish the grid, side-by-side run, longer correctness runs, charts | All results copied off VCL and committed |
-| **Sun night - Mon Nov 9** | Write the report | Full draft finished |
-| **Tue Nov 10** | Final read, fill gaps, submit | Submitted |
+| When | Work | Done when | Status on Nov 7 |
+|---|---|---|---|
+| **Fri Nov 6, tonight** | Setup, 3B check on this machine, 8B layer map, non-weight memory for both models, T3 fix | This machine's 3B number is recorded and the budgets are written down | Done, except no 8B layer-map check was saved |
+| **Sat Nov 7, morning** | **First 8B result:** 50% limit, unmodified vs pager, 3 rounds. T2 only if needed | We know whether 2x is reached | Done on Nov 6: 2.48x, T2 not needed |
+| **Sat Nov 7, afternoon** | Grid script, collector, swap setup, pilot of 1 run per setting | Pilot results look right | Done on Nov 6 |
+| **Sat Nov 7, night** | Freeze the code and start the grid | Grid running detached with `nohup` | Done: the grid finished at 01:56 on Nov 7 |
+| **Sun Nov 8** | Finish the grid, side-by-side run, longer correctness runs, charts | All results copied off VCL and committed | To do: rerun E2 and E3, charts, commit the grid |
+| **Sun night - Mon Nov 9** | Write the report | Full draft finished | To do |
+| **Tue Nov 10** | Final read, fill gaps, submit | Submitted | To do |
 
 Everything must run on one VCL reservation if possible, so keep this machine until the grid ends and copy results off after every batch.
 
 ### Risks to watch
 
-- **Memory limit command:** `systemctl --user` failed in one shell on this machine ("Failed to connect to bus"), and every experiment uses `systemd-run --user`. Test it first. The fallback is `sudo systemd-run --scope`.
-- **8B misses 2x:** report the real number and the reasons. Try T2 first, but don't spend more than half a day on it.
-- **VCL reservation ends mid-run:** check the end time now and extend it if possible.
+- **Memory limit command:** `systemctl --user` failed in one shell on the old machine ("Failed to connect to bus"), and every experiment uses `systemd-run --user`. It worked for the whole grid, and a short test worked on the new machine. The fallback is `sudo systemd-run --scope`.
+- **8B misses 2x:** this didn't happen at the 50% limit (2.68x). At the 25% limit it reached 1.91x, which isn't the success test but must be reported.
+- **VCL machine lost mid-work:** this happened (see the status above). Copy results to the drive after every run, and check the current reservation's end time before starting long runs.
 
 ## 1. The short version
 
-- **The pager is built and works, but only the 3B model has been tested.** Under a tight memory limit it is 2.65x faster than unmodified llama.cpp, and the generated text is identical.
-- **The main goal is not proven yet.** The proposal asks for at least 2x on the **8B** model at the 50% limit. 8B has never been run.
-- **Most of the remaining work is measuring and writing:** run 8B, build 2 missing comparison baselines, run about 180 tests, then write the report.
-- **Nothing has changed since the handoff on 2026-11-01.** All of tasks T1-T10 are still to do. The code confirms this: the two fixes aren't in it, and the hints baseline and grid scripts don't exist yet.
-- **The very next step** is to set up this VCL machine, because it has no llama.cpp build and no model on it.
+- **The pager is built and works on both models.** At the 50% limit it is 2.68x faster than unmodified llama.cpp on 8B and 2.48x on 3B, and the generated text is identical.
+- **The main goal is met.** The proposal asks for at least 2x on the **8B** model at the 50% limit.
+- **The remaining work is two short experiments and writing:** rerun E2 and E3, then make the charts and write the report.
+- **The very next step** is to commit the grid, then set up the new VCL machine, because it has no llama.cpp build and no models.
+
+Sections 2 and 3 explain the project. Sections 5 to 10 were written before the deadline moved to November 10, and are kept for the detail on each task. Where they disagree with the status at the top of this file, the status is right.
 
 ## 2. The project in plain words
 
@@ -82,12 +111,14 @@ Our pager takes over this job using a Linux feature called `userfaultfd`. It kno
 | Part | What it does | State |
 |---|---|---|
 | 1. Model region | Serves weights from our own code when llama.cpp touches them | Done |
-| 2. Layer map | Finds each layer's bytes in the file; checked against a second, separate reader | Done, on 3B only |
+| 2. Layer map | Finds each layer's bytes in the file; checked against a second, separate reader | Done. The check against the second reader is saved for 3B only |
 | 3. Budget split | Keeps non-layer tensors, pins evenly spread layers, streams the rest through a 2-layer buffer | Done |
 | 4. Tripwires | Tell the pager when compute reaches a layer | Done |
 | 5. Loading and eviction | Direct reads, 3 worker threads, 8 MB reads, loading ahead, dropping finished layers | Done |
 
 ### What each idea gained (3B, 50% limit, 1105 MB)
+
+These numbers come from separate experiments on an earlier machine, so they can't be compared directly with the grid. E2 is the clean side-by-side version of this table.
 
 | Version | ms per token | Compared with unmodified |
 |---|---|---|
@@ -101,19 +132,19 @@ The pager also reads 40% less from disk: 76 GB per run against 127 GB.
 
 ### Other work already done
 - Full setup script (`setup.sh`), so a fresh VCL machine can be rebuilt.
-- 14 experiments saved in `results/`, each with logs and scripts. Later ones also keep the exact pager code they ran with.
+- 17 experiments saved in `results/`, each with logs and scripts. Later ones also keep the exact pager code they ran with.
 - Design notes: `decisions.md` (every choice and why), `flow.md` (how the code runs), `HANDOFF.md`, `NEXT_TASKS.md`.
+- Grid script and collector (`scripts/run_grid.sh`, `scripts/collect.py`), the 100% budget fix, the swap baseline, and the 8B and grid results.
 
 ## 4. What is not done
 
 | Area | Missing |
 |---|---|
-| 8B model | Never downloaded or run. This is what the success test is about |
-| Fixes | 100% budget still streams layers (T3). Some ranges get read twice (T4). 8B would waste about 280 MB of budget (T2) |
-| Baselines | The madvise/fadvise hints baseline and the swap baseline don't exist |
-| Testing | Only one prompt ("Hello", 2 tokens) and at most 3 runs per setting. The proposal asks for 5 runs |
-| Grid | No grid script, no result collector, no `scripts/` folder |
-| Report | Not started |
+| Fixes | Some ranges get read twice (T4, cut). 8B's `token_embd` takes about 280 MB of budget (T2, not done) |
+| Baselines | The madvise/fadvise hints baseline wasn't built (cut) |
+| Testing | The grid has only one prompt ("Hello", 2 tokens) and 3 runs per setting, or 6 for some. The proposal asks for 5. E2 and E3 have no results yet |
+| 8B checks | No saved layer-map check or sha256 |
+| Report | Charts and report not started |
 
 ## 5. Problems I found in the current plan
 

@@ -4,23 +4,25 @@ Written 2026-11-01, at handoff. The pager is built and runs the 3B model 2.65x f
 
 Each task says why it matters, what to do, where in the code, how to check it, and when it's done. `D-` and `O-` numbers point to `decisions.md`. Effort guesses are rough.
 
+**Update 2026-11-07:** the deadline moved to November 10, so some tasks were cut (D-68). The Status column below is current, and the task details are the original plan. For what to do next, follow the status at the top of `PLAN.md`.
+
 ## Order at a glance
 
-| # | Task | Why | Needs | Effort |
-|---|---|---|---|---|
-| T1 | Prepare the 8B model | the success test is on 8B | - | half a day |
-| T2 | Load token_embd on demand for models with a separate output layer | otherwise 8B wastes about 280 MB of budget | T1 | 1 day |
-| T3 | Fix the plan at a 100% budget | the 100% runs would still stream layers | - | 1 hour |
-| T4 | Fix ranges read twice (O-12) | wasted disk reads, worse with few workers | - | half a day |
-| T5 | Baseline: madvise/fadvise hints | promised in the proposal (D-03); not built | - | 2-3 days |
-| T6 | Baseline: anonymous memory + swap | promised in the proposal; not built | - | half a day |
-| T7 | Settings experiments A5 (buffer), A6 (placement), A7 (compute threads) | choose the settings for the grid | T3 | 1 day |
-| T8 | Grid script and result collector | about 180 runs need to be automatic and resumable | T5, T6 | 1-2 days |
-| T9 | Run the full grid | the main results | T1-T8 | 1-2 days, mostly machine time |
-| T10 | Analysis, charts, report | the deliverable | T9 | 1-2 weeks |
-| P1-P6 | Open problems to look into if there's time | report material, possible extensions | - | - |
+| # | Task | Why | Needs | Effort | Status |
+|---|---|---|---|---|---|
+| T1 | Prepare the 8B model | the success test is on 8B | - | half a day | Mostly done: run with identical output, non-weight memory 179 MB. No layer-map check or sha256 was saved |
+| T2 | Load token_embd on demand for models with a separate output layer | otherwise 8B wastes about 280 MB of budget | T1 | 1 day | Not done: 8B passed 2x without it |
+| T3 | Fix the plan at a 100% budget | the 100% runs would still stream layers | - | 1 hour | **Done** (D-66) |
+| T4 | Fix ranges read twice (O-12) | wasted disk reads, worse with few workers | - | half a day | Cut: report as a known issue |
+| T5 | Baseline: madvise/fadvise hints | promised in the proposal (D-03); not built | - | 2-3 days | Cut: the report must say it wasn't built |
+| T6 | Baseline: anonymous memory + swap | promised in the proposal; not built | - | half a day | **Done**, in the grid |
+| T7 | Settings experiments A5 (buffer), A6 (placement), A7 (compute threads) | choose the settings for the grid | T3 | 1 day | Cut: kept the current defaults |
+| T8 | Grid script and result collector | about 180 runs need to be automatic and resumable | T5, T6 | 1-2 days | **Done** |
+| T9 | Run the full grid | the main results | T1-T8 | 1-2 days, mostly machine time | **Done**, smaller version: 3 systems, 108 runs, on one machine |
+| T10 | Analysis, charts, report | the deliverable | T9 | 1-2 weeks | Not started. E2 and E3 need rerunning first |
+| P1-P6 | Open problems to look into if there's time | report material, possible extensions | - | - | Not done: future work in the report |
 
-A possible timeline to mid-December: T1-T4 in the first week; T5-T7 in the second; T8 plus a one-run pilot of the grid in the third; T9 in the fourth; T10 from December 1.
+The original timeline to mid-December no longer applies.
 
 ---
 

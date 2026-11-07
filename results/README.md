@@ -2,7 +2,7 @@
 
 Every experiment run so far, in order, with where its files are. Use this as the starting point for the report.
 
-**Model** for all runs: `Llama-3.2-3B-Instruct-Q4_K_M.gguf` (2,019,377,696 bytes, sha256 `6c1a2b41…c728ff`, see `environment_vcl_152.7.177.151.txt`).
+**Model** for experiments 1-14: `Llama-3.2-3B-Instruct-Q4_K_M.gguf` (2,019,377,696 bytes, sha256 `6c1a2b41…c728ff`, see `environment_vcl_152.7.177.151.txt`). Experiments 15-17 add `Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf` (4692 MB; no sha256 was saved).
 **llama.cpp**: tag b11744, CPU only, built with OpenMP, `GGML_NATIVE=ON`, Release.
 **Common flags** unless noted: `-no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p Hello`.
 **"IDENTICAL"** means the generated text (stdout) is byte-for-byte the same as unmodified llama.cpp with the same flags.
@@ -12,7 +12,9 @@ Every experiment run so far, in order, with where its files are. Use this as the
 | Name | Used for | Details |
 |---|---|---|
 | VCL-1 | baseline, fio, milestones 1-2 (2026-10-19 to 10-22) | KVM VM, kernel 6.8.0-54, 4 CPUs, 7.8 GB, no swap. Details in `../RUNLOG.md` section 1. No longer available. |
-| VCL-2 `152.7.177.151` | milestone 3 onward (2026-10-29 →) | KVM VM, Ubuntu 24.04.5, kernel 6.8.0-147, Intel Xeon (Icelake) 4 vCPUs, 7.8 GiB, 2 GB swap, virtio disk (512 B blocks), ext4. Full details: `environment_vcl_152.7.177.151.txt`. |
+| VCL-2 `152.7.177.151` | milestone 3 to A3 (2026-10-29 to 11-01) | KVM VM, Ubuntu 24.04.5, kernel 6.8.0-147, Intel Xeon (Icelake) 4 vCPUs, 7.8 GiB, 2 GB swap, virtio disk (512 B blocks), ext4. Full details: `environment_vcl_152.7.177.151.txt`. |
+| VCL-3 `vclvm178-254` | E1, pilot, grid (2026-11-06 to 11-07) | Kernel 6.8.0-54, 4 threads used. Other details weren't saved. No longer available: access was lost, and its `/home` with it. |
+| VCL-4 `vclvm176-225` | E2 and E3 rerun (from 2026-11-07) | Kernel 6.8.0-54, Intel Xeon (Skylake) 4 vCPUs, 7.8 GiB, 2 GB swap. No experiments run yet. |
 
 ## Experiments
 
@@ -32,9 +34,38 @@ Every experiment run so far, in order, with where its files are. Use this as the
 | 12 | 11-01 | VCL-2 | A2: worker threads 1 / 2 / 3 / 4, 8 MB reads, 3 rounds, plus profiles | `a2_workers/llama-pager.h` | IDENTICAL; means: normal 1056, 1 worker 807, 2: 748, **3: 715 (1.48x)**, 4: 729 → default 3; UFFDIO_COPY's copy is now the main cost | `a2_workers/` |
 | 13 | 11-01 | VCL-2 | fio: O_DIRECT read speed of the model file | - | 12 GB/s (8 MB, one at a time), about 25 GB/s (several at once): the disk isn't the limit | `fio_vcl2/` |
 | 14 | 11-01 | VCL-2 | A3: loading ahead with tripwires, off vs on, on with 1-4 workers, 3 rounds, plus profile | `a3_ahead/llama-pager.h` | IDENTICAL; means: normal 1120, ahead off 749, on with 1 worker 770, 2: 497, **3: 423 (2.65x)**, 4: 428 | `a3_ahead/` |
+| 15 | 11-06 | VCL-3 | E1: first 8B result, unmodified vs pager at the 50% limit (2525 MB), 3 rounds | `e1_8b/llama-pager.h` (note C) | IDENTICAL; means: normal 4863, pager 1962 (2.48x); 208 vs 131 GB read | `e1_8b/` |
+| 16 | 11-06 | VCL-3 | Pilot: 1 run per setting, both models, 25% / 100% / no limit | `pilot/llama-pager.h` | 14 runs, all IDENTICAL; 100% budget: all layers pinned, 0 evictions on both models | `pilot/` |
+| 17 | 11-06 to 11-07 | VCL-3 | **The grid:** both models, 25 / 50 / 75 / 100% and no limit, unmodified, swap and pager | `grid/llama-pager.h` | 108 runs, all IDENTICAL, all exit 0; **8B at 50%: 2.68x**. Table below | `grid/` |
+
+**E2 and E3 have no results yet.** `e2_versions/` and `e3_correctness/` contain only their scripts. The scripts copy results to the drive only when they finish, and the machine was lost, so we can't tell whether they ran.
 
 **Note A:** the milestone 3 map was printed by the version just before step 3. Without `LLAMA_PAGER_BUDGET_MB` the step 3 code prints the same map, so `step3/llama-pager.h` reproduces it.
 **Note B:** `step3/llama-pager.h` is the code for every step 3 run except the very first budget run, which crashed with `UFFDIO_COPY: Resource temporarily unavailable`; that run used the same file without the EAGAIN fix (decision D-49). The file was rebuilt from the current code by undoing the step 5a edits, and its function line numbers match those recorded during step 3.
+**Note C:** E1 ran just before the 100% budget fix. The fix only applies when the budget covers all the weights, so it doesn't change the plan at the 50% limit.
+
+## The grid (experiment 17)
+
+Mean of the runs that finished with identical output, which was all of them. Times are ms per token, and reads are MB per run. "Pinned" is the number of layers the pager keeps in memory.
+
+| Model, limit | Budget / memory limit (MB) | Pinned | Unmodified | Swap | Pager | Pager vs unmodified | Read: unmodified / swap / pager |
+|---|---|---|---|---|---|---|---|
+| 3B, 25% | 481 / 647 | 0 of 28 | 2567 | 4314 | 1220 | 2.10x | 127065 / 127752 / 105797 |
+| 3B, 50% | 962 / 1128 | 8 of 28 | 2320 | 4434 | 935 | 2.48x | 126730 / 127684 / 76388 |
+| 3B, 75% | 1443 / 1609 | 17 of 28 | 2349 | 3221 | 645 | 3.64x | 125790 / 83591 / 42815 |
+| 3B, 100% | 1925 / 2091 | 28 of 28 | 204 | 224 | 226 | 0.90x | 1946 / 1948 / 1946 |
+| 3B, no limit | - | - | 160 | - | 191 | 0.84x | 1946 / - / 1961 |
+| 8B, 25% | 1173 / 1352 | 1 of 32 | 4515 | 24501 | 2366 | 1.91x | 207518 / 252809 / 182410 |
+| **8B, 50%** | **2346 / 2525** | **10 of 32** | **4630** | **14980** | **1729** | **2.68x** | 207481 / 211093 / 131557 |
+| 8B, 75% | 3519 / 3698 | 20 of 32 | 4274 | 9339 | 1439 | 2.97x | 181508 / 135677 / 72032 |
+| 8B, 100% | 4692 / 4871 | 32 of 32 | 471 | 704 | 641 | 0.73x | 4714 / 4735 / 4481 |
+| 8B, no limit | - | - | 387 | - | 458 | 0.84x | 4714 / - / 4490 |
+
+- **Reproduce the table:** `python3 scripts/collect.py results/grid results/grid/grid.csv`.
+- **Runs per setting:** 3, or 6 for unmodified and pager at 100% and no limit. The extra rounds 4-6 all finished between 22:55 and 23:04 on 11-06, and the command for them wasn't saved.
+- **How it ran:** `scripts/run_grid.sh`, in shuffled order, with `-n 64 -p Hello`, a 1800 s limit per run (the longest took 1165 s), and page cache cleared before each run. Swap runs use `--load-mode none` with `MemorySwapMax=infinity`; the others use `MemorySwapMax=0`.
+- **Memory:** pager peak memory stayed under the limit in every run.
+- **Noise:** timings at 100% and no limit vary a lot, for example the 8B pager at 100% is 641 ± 373 ms. Don't read much into small differences there.
 
 ## How the limited runs were done (experiments 7-10)
 - `systemd-run --user --scope -q -p MemoryMax=1105M -p MemorySwapMax=0 <command>`.
@@ -45,9 +76,11 @@ Every experiment run so far, in order, with where its files are. Use this as the
 - Time per token: llama.cpp's `eval time` line (63 runs after the first token; warmup and prompt are separate).
 
 ## Caveats to state in the report
-- **One run per setting** up to experiment 10, **3 rounds** for A1 and A2; one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token; A2's 1-worker runs varied 757-896).
+- **One run per setting** up to experiment 10, **3 rounds** for A1 and A2, **3 or 6 rounds** in the grid; one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token; A2's 1-worker runs varied 757-896).
+- **The hints baseline wasn't built** (D-68), so the grid compares 3 systems, not the 4 in the proposal.
+- **The pager is slower when memory isn't tight:** 0.73x to 0.90x at 100% and no limit. **8B at the 25% limit reached 1.91x**, below 2x, though the success test is at 50%.
 - **The VCL disk is very fast** (12-25 GB/s, experiment 13, probably the host's memory), so these results show CPU and waiting costs, not SSD speed. On a real SSD both normal llama.cpp and the pager would be slower, and reading less (the pager's advantage) would matter more.
-- **3B model only**; the proposal's main target is 8B at a 50% limit.
+- **Swap** was measured on the VM's virtual disk; the swap setup used wasn't saved. Say so when reporting the swap numbers.
 - **Virtual machines**, not bare metal; the VCL disk is virtual and may be cached by the host.
-- Two different VCL machines (experiments 1-4 vs 5-10); don't compare absolute numbers across them.
+- Several different VCL machines (experiments 1-4, 5-14, 15-17, and the E2 and E3 rerun); don't compare absolute numbers across them. For example, unmodified 3B at the 50% limit took about 1120 ms per token on VCL-2 and 2320 on VCL-3, with slightly different limits. All grid runs are on one machine.
 - The perf runs (16 tokens) are a bit slower than unprofiled runs.

@@ -1,10 +1,12 @@
 # Handoff: where the project is and how to carry on
 
-Last updated 2026-11-01. Read this first; it points to everything else.
+Last updated 2026-11-07. Read this first; it points to everything else. For what to do next, follow the status at the top of `PLAN.md`.
 
 ## 1. Where things stand
 
-**The pager is built.** All five components from the proposal work on the 3B model:
+**The pager is built and the main goal is met:** 2.68x faster than unmodified llama.cpp on 8B at the 50% limit, with identical output. **The deadline is November 10, 2026.**
+
+All five components from the proposal work on both models:
 
 | Component | State | Where |
 |---|---|---|
@@ -14,7 +16,24 @@ Last updated 2026-11-01. Read this first; it points to everything else.
 | 4. Tripwire pages to see where compute is | done | `tripwire`, `layer_started` |
 | 5. Loading and eviction: MADV_DONTNEED, worker threads, O_DIRECT, UFFDIO_COPY, loading ahead | done | `evict`, `handler`, `queue_layer` |
 
-**Latest result** (3B Q4_K_M, 1105 MB cgroup limit = 143 MB non-weight + 50% of the 1925 MB of weights, swap off, mean of 3 runs, generated text identical every time):
+**Latest result: the grid** (`results/grid/`, 2026-11-06 to 11-07, one machine, 108 runs, generated text identical in all of them). Mean ms per token, with the speedup against unmodified. Each setting has 3 runs, except unmodified and pager at 100% and no limit, which have 6:
+
+| Model, limit | Unmodified | Swap | Pager | Pager vs unmodified |
+|---|---|---|---|---|
+| 3B, 25% | 2567 | 4314 | 1220 | 2.10x |
+| 3B, 50% | 2320 | 4434 | 935 | 2.48x |
+| 3B, 75% | 2349 | 3221 | 645 | 3.64x |
+| 3B, 100% | 204 | 224 | 226 | 0.90x |
+| 3B, no limit | 160 | - | 191 | 0.84x |
+| 8B, 25% | 4515 | 24501 | 2366 | 1.91x |
+| **8B, 50%** | **4630** | **14980** | **1729** | **2.68x** |
+| 8B, 75% | 4274 | 9339 | 1439 | 2.97x |
+| 8B, 100% | 471 | 704 | 641 | 0.73x |
+| 8B, no limit | 387 | - | 458 | 0.84x |
+
+The pager wins whenever memory is tight, and is slower when it isn't (100% and no limit, where timings are also noisy). Swap is slower than unmodified at every limit below 100%. Disk reads and details are in `results/README.md`.
+
+**How each idea contributed, from earlier experiments** (3B Q4_K_M, 1105 MB cgroup limit = 143 MB non-weight + 50% of the 1925 MB of weights, swap off, mean of 3 runs, generated text identical every time, on a different machine from the grid, so don't compare the two tables). E2 will measure this side by side:
 
 | | ms per token | vs unmodified |
 |---|---|---|
@@ -26,13 +45,13 @@ Last updated 2026-11-01. Read this first; it points to everything else.
 
 The pager reads 40% less from disk than the kernel (76 GB vs 127 GB per run): the kernel re-reads the whole model every token, the pager only the streamed layers. Every experiment is listed in `results/README.md`.
 
-**What's left** is mostly evaluation (section 7): the 8B model, two missing baselines, and the full grid of runs (the proposal's ≥2x goal is for 8B at the 50% limit; only 3B is measured so far).
+**What's left** (section 7): rerun E2 and E3, whose results we don't have, then make the charts and write the report.
 
 ## 2. Set up a machine for the project (about 15 minutes)
 
 All our results use the **Ubuntu 24.04** VCL image (kernel 6.8); the 22.04 image has kernel 5.15 and wasn't tested.
 
-1. With the repo on the machine, run `bash setup.sh` from the repo, inside `tmux`. It installs tools, clones llama.cpp at **b11744**, copies `pager/llama-pager.h` into it, patches `src/llama-mmap.cpp`, builds, and downloads the 3B model.
+1. With the repo on the machine, run `bash setup.sh` from the repo, inside `tmux`. It installs tools, clones llama.cpp at **b11744**, copies `pager/llama-pager.h` into it, patches `src/llama-mmap.cpp`, builds, and downloads the 3B model. It doesn't download 8B: get that from the URL in `NEXT_TASKS.md` T1, into `~/models/`.
 2. Check it works:
 ```
 cd ~/llama.cpp
@@ -52,7 +71,7 @@ systemd-run --user --scope -q -p MemoryMax=1105M -p MemorySwapMax=0 \
 cmp ~/out_normal.txt ~/out_lim.txt && echo IDENTICAL
 grep -E " eval time|^\[pager\]" ~/err_lim.txt
 ```
-   Expect `IDENTICAL`, `loading ahead: on, with tripwires`, and about 420 ms per token on a machine like ours.
+   Expect `IDENTICAL` and `loading ahead: on, with tripwires`. Speed depends on the machine: 3B at the 50% limit took about 420 ms per token on VCL-2 (1105 MB limit) and 935 on the grid machine (1128 MB limit).
 4. Optional, for profiling: `sudo apt-get install linux-tools-common linux-tools-$(uname -r)` and `sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0`.
 
 To change the pager: edit `pager/llama-pager.h` in the repo, `cp` it to `~/llama.cpp/src/`, then `cmake --build build -j4 --target llama-completion` in `~/llama.cpp`. The patch to `llama-mmap.cpp` never needs redoing.
@@ -91,7 +110,8 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 
 ## 5. Running an experiment the way we did
 
-- **Limit and budget:** limit = non-weight memory + X% of the weights; `LLAMA_PAGER_BUDGET_MB` = X% of the weights. For 3B: non-weight ≈ 143 MB (peak memory with the pager and no budget, minus 1918 MB of weights), so 50% = budget 962, limit 1105 MB.
+- **The grid:** `scripts/run_grid.sh` runs every setting in shuffled rounds and skips finished runs on a restart; `python3 scripts/collect.py <grid folder> <csv>` makes the CSV and summary table. Each run's results are copied to the repo as it finishes.
+- **Limit and budget:** limit = non-weight memory + X% of the weights; `LLAMA_PAGER_BUDGET_MB` = X% of the weights, where the weights are the whole file (3B 1925 MB, 8B 4692 MB). Non-weight memory is peak memory with the pager and no budget, minus the MB installed. The grid uses 166 MB for 3B and 179 MB for 8B, so 8B at 50% = budget 2346, limit 2525 MB, and 3B at 50% = budget 962, limit 1128 MB. Earlier experiments used 143 MB for 3B (limit 1105 MB), measured on older code.
 - **Before every limited run:** `sync; echo 3 > /proc/sys/vm/drop_caches` (sudo). Otherwise the model stays cached and charged to another cgroup, and the limit doesn't bite.
 - **Measure:** time per token from llama.cpp's ` eval time` line; disk reads from `pgpgin` in `/proc/vmstat` before and after; peak memory with `/usr/bin/time -v`; output compared with `cmp` against the unlimited unmodified run.
 - **Run detached:** start scripts with `nohup ./script.sh > log 2>&1 &` so a dropped SSH connection can't kill them, and alternate the settings within each round. A complete working example: `results/a3_ahead/a3.sh`.
@@ -107,27 +127,30 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 - In perf 6.8, sort per thread with `--sort pid,...` (`tid` isn't a key, and `--tid` filters wrongly without it).
 - The VCL disk reads at 12-25 GB/s (probably host memory, `results/fio_vcl2`), much faster than an SSD. State this in the report.
 - A 16-token output isn't a byte prefix of the 64-token one: llama-completion adds `\n\n` at the end. Compare runs with the same `-n`.
+- **A VCL machine can disappear with everything in `/home`.** We lost `vclvm178-254` this way, along with any E2 and E3 results, because those scripts copy to the drive only when they finish. Have every script copy to the network drive after each run.
+- 8B swap runs need more swap than VCL's 2 GB: `run_grid.sh` skips a run with less free swap than file size - budget + 200 MB (3719 MB for 8B at 25%). `NEXT_TASKS.md` T6 shows how to add a swap file. The swap setup used for the grid wasn't saved.
 
 ## 7. Open problems and next tasks
 
-**The detailed list is in `NEXT_TASKS.md`**: for each task, why it matters, what to do, where in the code, how to check it, and an effort guess, plus a timeline to mid-December. In short:
+**What to do next is at the top of `PLAN.md`.** `NEXT_TASKS.md` has each task's detail and current status. In short:
 
-1. **8B model** (T1, T2): download it, check its layer map, measure its non-weight memory, and load its `token_embd` on demand (8B has a separate output layer).
-2. **Fixes needed for the grid** (T3, T4): a 100% budget still streams layers; ranges queued to load ahead can be read twice (O-12).
-3. **The two missing baselines** (T5, T6): madvise/fadvise hints, and anonymous memory + swap.
-4. **Settings experiments** (T7): buffer size, pinned-layer placement, compute threads.
-5. **The full grid and the report** (T8-T10): about 180 runs with one resumable script, then charts and analysis.
-6. **Open problems** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, a known race, robustness, huge pages.
+1. **Commit the grid** (`results/grid/`), which isn't in git yet, with `grid.csv` from `scripts/collect.py`.
+2. **Set up the new machine and rerun E2 and E3:** the side-by-side version run and the longer correctness runs.
+3. **Charts and the report** (T10). The report must state the limits listed in `PLAN.md`.
+4. **Cut for the deadline** (D-68): the hints baseline (T5), the fix for ranges read twice (T4, O-12), and the settings experiments (T7). `token_embd` on demand (T2) wasn't needed for the goal.
+5. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, a known race, robustness, huge pages.
 
 ## 8. Where things are
 
 | File | What |
 |---|---|
 | `HANDOFF.md` | this file |
-| `NEXT_TASKS.md` | open problems and next tasks, in detail |
+| `PLAN.md` | current status, next steps, and the 4-day plan |
+| `NEXT_TASKS.md` | open problems and next tasks, in detail, with their status |
 | `README.md` | overview, reproduce steps, pager settings |
 | `pager/llama-pager.h` | the pager |
 | `pager/apply_pager_patch.py` | hooks it into llama.cpp's `llama-mmap.cpp` |
+| `scripts/run_grid.sh`, `scripts/collect.py` | run the experiment grid and summarize it |
 | `setup.sh` | sets up a fresh VCL machine |
 | `tests/pager_test.c` | standalone userfaultfd test (milestone 1) |
 | `tests/check_layer_map.py` | independent check of the layer map |
