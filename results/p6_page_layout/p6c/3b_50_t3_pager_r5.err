@@ -1,0 +1,55 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.004.823 I llama_completion: llama backend init
+0.00.004.837 I llama_completion: load the model and apply lora adapter, if any
+[pager] on: region 1925 MB, chunk 8192 KB, O_DIRECT reads, 3 workers
+[pager] layer map: 28 layers (54.0-61.0 MB each), NOT in file order, 1 split (29 pieces), 30 pages shared between neighbours; 3 other tensors, 308.2 MB
+[pager] budget 962 MB: other tensors 308.2 MB, buffer 2 x 61.0 MB, pinned 8 of 28 layers (453.1 MB): 1 5 8 12 15 19 22 26
+[pager] loading ahead: on, with tripwires
+0.01.166.608 I cmn          init: llama threadpool init, n_threads = 3
+0.02.427.263 I 
+0.02.427.364 I system_info: n_threads = 3 (n_threads_batch = 3) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.02.427.369 I 
+0.02.427.420 I sampler seed: 4294967295
+0.02.427.436 I sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.02.427.443 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.02.427.444 I generate: n_ctx = 512, n_batch = 2048, n_predict = 64, n_keep = 1
+0.02.427.444 I 
+0.34.579.678 I common_perf_print:    sampling time =      41.71 ms
+0.34.579.680 I common_perf_print:    samplers time =      15.63 ms /    66 tokens
+0.34.579.687 I common_perf_print:        load time =    1717.92 ms
+0.34.579.688 I common_perf_print: prompt eval time =     554.48 ms /     2 tokens (  277.24 ms per token,     3.61 tokens per second)
+0.34.579.690 I common_perf_print:        eval time =   31551.89 ms /    63 runs   (  500.82 ms per token,     2.00 tokens per second)
+0.34.579.691 I common_perf_print:       total time =   32152.43 ms /    65 tokens
+0.34.579.693 I common_perf_print: unaccounted time =       4.35 ms /   0.0 %      (total - sampling - prompt eval - eval) / (total)
+0.34.579.693 I common_perf_print:    graphs reused =         63
+0.34.579.694 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+[pager] faults served: 2797, MB installed: 76024, layers evicted: 1299, joined a load in progress: 1280, MB loaded ahead: 75202, tripwire faults: 1400
+	Command being timed: "/home/vbhujle/llama.cpp/build/bin/llama-completion -m /home/vbhujle/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 3 --temp 0 --no-repack -n 64 -p Hello"
+	User time (seconds): 54.81
+	System time (seconds): 51.81
+	Percent of CPU this job got: 306%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:34.75
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1074372
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 88
+	Minor (reclaiming a frame) page faults: 54818
+	Voluntary context switches: 27714
+	Involuntary context switches: 17383
+	Swaps: 0
+	File system inputs: 156378624
+	File system outputs: 72
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

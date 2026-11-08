@@ -590,6 +590,13 @@ Template:
 - Trade-offs: the proposal promised the hints baseline, 5 runs per setting and wider correctness testing. The report must say so, and must say the huge-page idea wasn't tried.
 - Source: notes
 
+### D-69: Huge pages for memory that is never dropped, with MADV_COLLAPSE (experiment P6, resolves D-04)
+- Decision: `LLAMA_PAGER_HUGE=1`, off by default. The region starts on a 2 MB boundary. A background thread calls `madvise(MADV_COLLAPSE)` on each 2 MB block that is never dropped, once all its pages are loaded. It doesn't mark the region `MADV_HUGEPAGE`.
+- Why: UFFDIO_COPY in missing mode on anonymous memory only installs 4 KB pages. `MADV_COLLAPSE` (Linux 6.1+) can merge them afterwards, but in a userfaultfd region only when no page of the block is missing, since the kernel won't fill holes behind the handler. Streamed layers are dropped every token, so only pinned layers and non-layer tensors qualify. Without `MADV_HUGEPAGE`, khugepaged leaves the region alone; it could otherwise merge a streamed layer that is about to be dropped.
+- Result: no gain on VCL-4 (P6b, P6c): equal on 3B, 5% slower on 8B at the 50% limit. Most likely memory bandwidth, not TLB misses or prefetching, limits a multi-threaded sweep, and quantized dot products are compute-heavy.
+- Other options: hugetlbfs with UFFDIO_COPY of whole 2 MB pages (needs root to reserve pages, and layers aren't 2 MB-aligned in the file); a 2 MB-aligned file layout.
+- Source: experiment
+
 ### Grid results
 - E1, the first 8B result (2026-11-06, 3 rounds, all IDENTICAL), at the 50% limit: normal 4863, pager 1962 ms per token (2.48x).
 - Grid (2026-11-06 to 11-07, 108 runs on one machine, all IDENTICAL): **8B at 50%: normal 4630, pager 1729 ms per token (2.68x). The proposal's success test is met.**
@@ -602,6 +609,8 @@ Template:
 - E6 (2026-11-08, VCL-4, the same on 8B at 50%, all IDENTICAL): 2.60x with no cap, 1.62x at 1000 MB/s, **1.42x at 500 MB/s**, again equal to the read ratio. Under a cap the pager reads more (128 → 134 → 141 GB), probably layers loaded ahead being evicted and read again; not fixed (no code changes before the deadline).
 - E7 (2026-11-08, VCL-4, 5 rounds, all IDENTICAL): 8B at 25%: 4022 vs 2026 ms per token (**1.99x**, one round at 1.79x); 8B at 75%: 2.96x; 3B at 50%: 2.48x. The last two match the grid exactly.
 - E8 (2026-11-08, VCL-4, no limit, 5 rounds, all IDENTICAL): too noisy for means; every system has runs 2-4x slower than its best. Best runs: 3B unmodified 110, anon (`--load-mode none`) 108, pager 122; 8B 242 / 244 / 244. perf shows slow runs spending 35-41% of samples spinning in OpenMP (4 threads on 4 vCPUs), the fast one 4%. So the grid's 0.84x with no limit is mostly noise; the pager's own cost is up to about 11% on 3B and too small to see on 8B.
+- P6 (2026-11-08, VCL-4, D-69): huge pages through `MADV_COLLAPSE` work with userfaultfd but give no gain: with no limit and `-t 3`, 3B 154 vs 156 ms, 8B 325 vs 325; at 50% with `-t 3`, 3B 549 vs 546, 8B 1331 vs 1264. Microbenchmark: +11% on one thread, none on 4 (memory bandwidth).
+- Compute threads (P6c): with `-t 3` the pager is faster at 50% (8B 1264 vs 1473 ms with `-t 4`) and unmodified slower (4407 vs 3771). Speedups at the same thread count: 3.70x (3B) and 3.49x (8B); each at its best: 3.60x and 2.98x, from different experiments. The `-t 4` results understate the pager, because its workers compete with 4 compute threads for 4 vCPUs.
 - Full tables: `results/README.md`; charts: `results/charts/`.
 
 ---

@@ -103,8 +103,8 @@ main()                                            tools/completion/main.cpp
          │        ├─ ml.init_mappings()           llama-model.cpp:1890 → llama-model-loader.cpp:1411
          │        │  └─ llama_mmap::impl()        src/llama-mmap.cpp:478
          │        │     ├─ posix_fadvise(fd, SEQUENTIAL)          :488  (still runs)
-         │        │     ├─ [PAGER] llama_pager_enabled()?         llama-pager.h:538
-         │        │     │   yes → llama_pager_create(fd, size)    llama-pager.h:544
+         │        │     ├─ [PAGER] llama_pager_enabled()?         llama-pager.h:617
+         │        │     │   yes → llama_pager_create(fd, size)    llama-pager.h:623
          │        │     │          ├─ dup(fd)                      own copy of the file handle
          │        │     │          ├─ read settings: CHUNK_KB, BUDGET_MB, BUFFER, WORKERS, AHEAD
          │        │     │          ├─ eventfd() → wake_fd              wakes idle workers when ranges are queued
@@ -113,7 +113,7 @@ main()                                            tools/completion/main.cpp
          │        │     │          ├─ mmap() empty anonymous region
          │        │     │          ├─ userfaultfd, UFFDIO_API, UFFDIO_REGISTER
          │        │     │          ├─ prints "[pager] on: region 1925 MB, chunk 8192 KB, O_DIRECT reads, 3 workers"
-         │        │     │          ├─ build_layer_map()            llama-pager.h:151
+         │        │     │          ├─ build_layer_map()            llama-pager.h:170
          │        │     │          │    ├─ fopen("/proc/self/fd/N")  fresh handle, own file position
          │        │     │          │    ├─ gguf_init_from_file_ptr()  reads the GGUF header only
          │        │     │          │    ├─ list every tensor's position and layer, sort by position
@@ -121,11 +121,11 @@ main()                                            tools/completion/main.cpp
          │        │     │          │    │    → extend layers[N]'s last piece, else start a new piece;
          │        │     │          │    │    other tensors → others. Also fills spans (all of them, in file order)
          │        │     │          │    └─ gguf_free()
-         │        │     │          ├─ print_layer_map()            llama-pager.h:204
+         │        │     │          ├─ print_layer_map()            llama-pager.h:223
          │        │     │          │    walks spans, counts pages shared with file neighbours
          │        │     │          │    prints "[pager] layer map: 28 layers ... 1 split (29 pieces) ..."
          │        │     │          │    (+ one "[pager] map ..." line per layer with LLAMA_PAGER_MAP=1)
-         │        │     │          ├─ if BUDGET_MB set: plan_budget()  llama-pager.h:258
+         │        │     │          ├─ if BUDGET_MB set: plan_budget()  llama-pager.h:277
          │        │     │          │    budget covers all the weights → pin every layer, no buffer, done
          │        │     │          │    otherwise other tensors + buffer (BUFFER x largest layer) must fit, else
          │        │     │          │    return MAP_FAILED (llama.cpp stops: "mmap failed")
@@ -134,6 +134,9 @@ main()                                            tools/completion/main.cpp
          │        │     │          │    then "[pager] loading ahead: on, with tripwires" (or off)
          │        │     │          ├─ WORKERS x std::thread(handler).detach() ──► pager threads start
          │        │     │          │                    (last, so they see the finished map and plan)
+         │        │     │          ├─ if HUGE=1: std::thread(collapser)  llama-pager.h:561
+         │        │     │          │    every 0.5 s: each 2 MB block never dropped that is fully loaded
+         │        │     │          │    → madvise(MADV_COLLAPSE), one huge page (region starts 2 MB-aligned)
          │        │     │          └─ atexit(report)               print stats at exit
          │        │     │   no  → original mmap() of the file      :495
          │        │     └─ [PAGER] posix_madvise hints skipped
@@ -185,7 +188,7 @@ llama_completion(), continued                     completion.cpp
 └─ return 0
      llama_init is destroyed → model freed → llama_mmap::impl::~impl() munmaps the region
 main() returns → exit() runs the atexit handlers
-     → [PAGER] report()                           llama-pager.h:140
+     → [PAGER] report()                           llama-pager.h:155
         prints "[pager] faults served: ..., MB installed: ..., layers evicted: ...,
                 joined a load in progress: ..., MB loaded ahead: ..., tripwire faults: ..."
 process ends; the detached pager threads end with it
@@ -200,10 +203,10 @@ process ends; the detached pager threads end with it
 Each pager thread runs `handler()`. Page faults always come first; when there are none, it loads ranges queued ahead; when there's nothing to do, it sleeps. Shown for llama.cpp; `pager_test.c` has only the fault part, with `fill_chunk()` instead of `serve()`.
 
 ```
-handler()  llama-pager.h:508          (each worker, forever)
+handler()  llama-pager.h:527          (each worker, forever)
  1. read(uffd), non-blocking
       got a fault message → handle_fault(A)   (below), then back to 1
- 2. take_job()  llama-pager.h:495     lock mu; pop a queued range, add it to in_flight
+ 2. take_job()  llama-pager.h:514     lock mu; pop a queued range, add it to in_flight
       (queue empty → reset wake_fd so poll() sleeps)
       got one → serve(start, len, 0), count it as loaded ahead,
                 lock mu, remove it from in_flight, back to 1
@@ -213,7 +216,7 @@ handler()  llama-pager.h:508          (each worker, forever)
 The fault path:
 
 ```
-compute thread (llama.cpp)                    one pager thread: handle_fault(A)  llama-pager.h:440
+compute thread (llama.cpp)                    one pager thread: handle_fault(A)  llama-pager.h:459
 ──────────────────────────                    ───────────────────────────────────────
 reads a weight at address A
   page is missing → CPU page fault
@@ -225,18 +228,18 @@ reads a weight at address A
                                                [off, end) = the chunk holding A
                                                lock mu  ── bookkeeping, one worker at a time ──
                                                if a budget is on:
-                                                 find_span(A)       llama-pager.h:307  which layer piece
+                                                 find_span(A)       llama-pager.h:326  which layer piece
                                                                     or other tensor A is in
                                                  streamed layer?
                                                    loading ahead on: layer != current →
-                                                     layer_started(l)   llama-pager.h:422
+                                                     layer_started(l)   llama-pager.h:441
                                                        current = l; keep l + the next BUFFER-1 streamed
                                                        layers (next_streamed, wraps to layer 0)
                                                        evict(x) for every other loaded layer
-                                                         llama-pager.h:318: drop its queued ranges,
+                                                         llama-pager.h:337: drop its queued ranges,
                                                          madvise(MADV_DONTNEED) on each piece,
                                                          rounded inward (shared edge pages stay)
-                                                       queue_layer(next)  llama-pager.h:405: its pieces
+                                                       queue_layer(next)  llama-pager.h:424: its pieces
                                                          in chunk-sized ranges, minus each piece's
                                                          tripwire page and the page before it;
                                                          write wake_fd → idle workers wake (step 2)
@@ -249,7 +252,7 @@ reads a weight at address A
                                                  loading it: joined++, return (its UFFDIO_COPY
                                                  wakes this thread too)
                                                add [off, end) to in_flight, unlock
-                                               serve(buf, off, len, A)  llama-pager.h:331
+                                               serve(buf, off, len, A)  llama-pager.h:350
                                                  (outside the lock: several workers serve at once,
                                                   each with its own buf)
                                                  pread(direct_fd)   O_DIRECT: disk → buf, no page cache

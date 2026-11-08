@@ -9,6 +9,8 @@
 //   LLAMA_PAGER_DIRECT=0   read through the page cache instead of with O_DIRECT
 //   LLAMA_PAGER_WORKERS    handler threads (default 3)
 //   LLAMA_PAGER_AHEAD=0    with a budget, don't load the next streamed layer ahead
+//   LLAMA_PAGER_HUGE=1     turn the memory that is never dropped into 2 MB pages
+//                          (experiment P6; off by default)
 //
 // llama_pager_create() returns an empty anonymous region the size of the model
 // file. Handler threads fill it on demand: for each page fault one of them reads
@@ -24,6 +26,11 @@
 // compute works on this one. The first whole page of each piece of a layer
 // loaded ahead is left out (a tripwire): compute faults on it when it reaches
 // that layer, which tells the pager the layer has started.
+// With LLAMA_PAGER_HUGE=1 the region starts on a 2 MB boundary. UFFDIO_COPY
+// always installs 4 KB pages, so a background thread
+// turns each 2 MB block that is fully loaded, and never dropped, into one huge page
+// with MADV_COLLAPSE. Never dropped means every block without a budget; with one,
+// blocks holding only pinned layers and non-layer tensors.
 // When the program exits it prints how many faults were served.
 
 #pragma once
@@ -39,6 +46,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <deque>
 #include <mutex>
 #include <string>
@@ -58,6 +66,9 @@
 
 #ifndef UFFD_USER_MODE_ONLY
 #define UFFD_USER_MODE_ONLY 1
+#endif
+#ifndef MADV_COLLAPSE
+#define MADV_COLLAPSE 25
 #endif
 
 namespace llama_pager {
@@ -116,6 +127,10 @@ struct state {
     std::atomic<unsigned long> joined{0};      // faults on a page that was loaded or being loaded
     std::atomic<unsigned long> ahead_bytes{0}; // bytes loaded ahead
     std::atomic<unsigned long> tripwires{0};   // faults on a tripwire page
+    bool          huge = false;                // LLAMA_PAGER_HUGE=1
+    unsigned long huge_blocks = 0;             // 2 MB blocks that could become huge pages
+    std::atomic<unsigned long> huge_done{0};   // ... that did
+    std::atomic<unsigned long> huge_errors{0}; // failed MADV_COLLAPSE calls
 
     // Set before the workers start, read-only after.
     std::vector<layer_info>   layers;   // layers[N] = tensors named blk.N.*
@@ -143,6 +158,10 @@ static void report() {
             "joined a load in progress: %lu, MB loaded ahead: %lu, tripwire faults: %lu\n",
             g->faults.load(), g->bytes.load() >> 20, g->evictions.load(), g->joined.load(),
             g->ahead_bytes.load() >> 20, g->tripwires.load());
+    if (g->huge) {
+        fprintf(stderr, "[pager] huge pages: %lu of %lu blocks (%lu MB), failed MADV_COLLAPSE calls: %lu\n",
+                g->huge_done.load(), g->huge_blocks, g->huge_done.load() * 2, g->huge_errors.load());
+    }
 }
 
 // Read the GGUF header and group the tensors into each layer's pieces.
@@ -533,6 +552,66 @@ static void handler() {
     }
 }
 
+static const size_t HUGE_SZ = 2UL << 20;
+
+// LLAMA_PAGER_HUGE=1: turn blocks that are never dropped into huge pages once all
+// their pages are there. MADV_COLLAPSE needs every page of a block present in a
+// userfaultfd region (it won't fill holes behind the handler's back), and it can
+// fail for lack of free 2 MB of memory, so each block is retried a few times.
+static void collapser() {
+    // A block qualifies if no streamed layer's piece touches it (with a page of
+    // margin for pages shared with a neighbour).
+    std::vector<size_t> todo;
+    for (size_t b = 0; b + HUGE_SZ <= g->region_sz; b += HUGE_SZ) {
+        bool ok = true;
+        if (g->budget_on) {
+            for (const span & s : g->spans) {
+                if (s.layer >= 0 && !g->pinned[s.layer] && s.start < b + HUGE_SZ + PAGE && b < s.end + PAGE) { ok = false; break; }
+            }
+        }
+        if (ok) todo.push_back(b);
+    }
+    g->huge_blocks = todo.size();
+    std::vector<int> tries(todo.size(), 0);
+    std::vector<unsigned char> present(HUGE_SZ / PAGE);
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    // Every 0.5 s for up to 10 minutes, until every block is done or given up, or
+    // until nothing has changed for 60 s after some blocks were done (a block that
+    // is never read, such as the file header, never becomes complete).
+    int idle = 0;
+    for (int round = 0; round < 1200; round++) {
+        size_t left = 0;
+        const unsigned long before = g->huge_done.load();
+        for (size_t i = 0; i < todo.size(); i++) {
+            if (tries[i] < 0 || tries[i] >= 5) continue;
+            left++;
+            char * p = g->region + todo[i];
+            if (mincore(p, HUGE_SZ, present.data()) != 0) continue;
+            bool all = true;
+            for (unsigned char c : present) if (!(c & 1)) { all = false; break; }
+            if (!all) continue;
+            if (madvise(p, HUGE_SZ, MADV_COLLAPSE) == 0) { g->huge_done++; tries[i] = -1; }
+            else {
+                if (g->huge_errors++ == 0) perror("[pager] MADV_COLLAPSE (first failure)");
+                tries[i]++;
+            }
+        }
+        if (g->huge_done.load() != before) {
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            fprintf(stderr, "[pager] huge pages: %lu blocks done %.1f s after start-up\n", g->huge_done.load(),
+                    (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) * 1e-9);
+        }
+        if (left == 0) break;
+        idle = g->huge_done.load() == before ? idle + 1 : 0;
+        if (idle >= 120 && g->huge_done.load() > 0) break;
+        usleep(500000);
+    }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    fprintf(stderr, "[pager] huge pages: collapsing finished %.1f s after start-up\n",
+            (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) * 1e-9);
+}
+
 } // namespace llama_pager
 
 static inline bool llama_pager_enabled() {
@@ -566,6 +645,7 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
         if (v >= 1 && v <= 64) g->n_workers = v;
     }
     if (const char * e = getenv("LLAMA_PAGER_AHEAD")) g->ahead = e[0] != '0';
+    if (const char * e = getenv("LLAMA_PAGER_HUGE")) g->huge = e[0] && e[0] != '0';
 
     // Wakes idle workers when ranges are queued to load ahead.
     g->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
@@ -583,9 +663,15 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
     }
 
     // Empty region: addresses only. Read+write so UFFDIO_COPY can install pages.
-    g->region = (char *) mmap(NULL, g->region_sz, PROT_READ | PROT_WRITE,
-                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (g->region == MAP_FAILED) { perror("[pager] mmap"); return MAP_FAILED; }
+    // With huge pages, map 2 MB more and start on a 2 MB boundary, so file offset
+    // 2 MB * k is the start of a huge page (the extra is never used).
+    const size_t extra = g->huge ? HUGE_SZ : 0;
+    char * m = (char *) mmap(NULL, g->region_sz + extra, PROT_READ | PROT_WRITE,
+                             MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (m == MAP_FAILED) { perror("[pager] mmap"); return MAP_FAILED; }
+    // Not marked MADV_HUGEPAGE: MADV_COLLAPSE doesn't need it, and without it
+    // khugepaged leaves the region alone (it could merge a streamed layer).
+    g->region = g->huge ? (char *) (((uintptr_t) m + HUGE_SZ - 1) & ~(HUGE_SZ - 1)) : m;
 
     int uffd = (int) syscall(SYS_userfaultfd, O_CLOEXEC | O_NONBLOCK | UFFD_USER_MODE_ONLY);
     if (uffd < 0 && errno == EINVAL) {
@@ -623,6 +709,10 @@ static inline void * llama_pager_create(int file_fd, size_t file_size) {
     // Started last, so the handlers see the finished map and plan. Each has its
     // own chunk-sized read buffer.
     for (size_t i = 0; i < g->n_workers; i++) std::thread(handler).detach();
+    if (g->huge) {
+        fprintf(stderr, "[pager] huge pages: on\n");
+        std::thread(collapser).detach();
+    }
     atexit(report);
     return g->region;
 }

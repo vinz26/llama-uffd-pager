@@ -1,0 +1,111 @@
+vclvm176-225.vcl.ncsu.edu
+6.8.0-54-generic
+Sun Nov  8 10:47:06 AM EST 2026
+always [madvise] never
+== round 1 4k_scatter
+4k_scatter  fill 2.89 s, huge pages 0 MB
+  1 thread :   7.87 /   7.44
+  4 threads:  19.44 /  18.77
+== round 1 uffd
+uffd        fill 1.49 s, huge pages 0 MB
+  1 thread :   8.06 /   7.89
+  4 threads:  36.17 /  36.09
+== round 1 uffd_coll
+  MADV_COLLAPSE: Cannot allocate memory (0.06 s)
+uffd_coll   fill 1.52 s, huge pages 64 MB
+  1 thread :   8.16 /   8.14
+  4 threads:  36.98 /  35.69
+== round 1 2m_thp
+2m_thp      fill 1.58 s, huge pages 1958 MB
+  1 thread :   8.28 /   8.24
+  4 threads:  38.64 /  35.52
+== round 1 4k_seq
+4k_seq      fill 2.23 s, huge pages 0 MB
+  1 thread :   8.19 /   7.64
+  4 threads:  37.54 /  36.69
+== round 2 uffd_coll
+  MADV_COLLAPSE: Cannot allocate memory (0.29 s)
+uffd_coll   fill 1.66 s, huge pages 540 MB
+  1 thread :   7.89 /   7.87
+  4 threads:  38.68 /  38.02
+== round 2 4k_seq
+4k_seq      fill 2.41 s, huge pages 0 MB
+  1 thread :   8.20 /   8.19
+  4 threads:  38.39 /  36.45
+== round 2 4k_scatter
+4k_scatter  fill 2.33 s, huge pages 0 MB
+  1 thread :   7.65 /   7.40
+  4 threads:  32.36 /  27.69
+== round 2 uffd
+uffd        fill 1.43 s, huge pages 0 MB
+  1 thread :   8.19 /   8.01
+  4 threads:  36.48 /  33.93
+== round 2 2m_thp
+2m_thp      fill 1.30 s, huge pages 1968 MB
+  1 thread :   8.27 /   8.24
+  4 threads:  39.29 /  38.88
+== round 3 4k_scatter
+4k_scatter  fill 2.24 s, huge pages 0 MB
+  1 thread :   7.98 /   7.68
+  4 threads:  35.59 /  34.88
+== round 3 uffd_coll
+  MADV_COLLAPSE: Resource temporarily unavailable (1.36 s)
+uffd_coll   fill 2.76 s, huge pages 2042 MB
+  1 thread :   8.23 /   8.22
+  4 threads:  39.10 /  37.90
+== round 3 4k_seq
+4k_seq      fill 2.22 s, huge pages 0 MB
+  1 thread :   7.99 /   6.84
+  4 threads:  36.55 /  29.54
+== round 3 uffd
+uffd        fill 1.48 s, huge pages 0 MB
+  1 thread :   8.23 /   7.62
+  4 threads:  22.29 /  21.44
+== round 3 2m_thp
+2m_thp      fill 1.30 s, huge pages 2048 MB
+  1 thread :   8.29 /   8.08
+  4 threads:  38.35 /  21.96
+== round 4 2m_thp
+2m_thp      fill 1.15 s, huge pages 2048 MB
+  1 thread :   8.35 /   8.33
+  4 threads:  38.52 /  22.95
+== round 4 uffd
+uffd        fill 1.64 s, huge pages 0 MB
+  1 thread :   7.90 /   7.75
+  4 threads:  22.46 /  19.88
+== round 4 4k_seq
+4k_seq      fill 2.39 s, huge pages 0 MB
+  1 thread :   7.89 /   7.43
+  4 threads:  21.16 /  20.55
+== round 4 4k_scatter
+4k_scatter  fill 2.55 s, huge pages 0 MB
+  1 thread :   7.54 /   7.11
+  4 threads:  19.86 /  19.38
+== round 4 uffd_coll
+  MADV_COLLAPSE: Cannot allocate memory (0.94 s)
+uffd_coll   fill 2.36 s, huge pages 1522 MB
+  1 thread :   8.01 /   7.99
+  4 threads:  38.69 /  38.42
+== round 5 2m_thp
+2m_thp      fill 1.21 s, huge pages 2048 MB
+  1 thread :   8.24 /   8.23
+  4 threads:  39.22 /  37.88
+== round 5 uffd_coll
+  MADV_COLLAPSE: ok (1.06 s)
+uffd_coll   fill 2.42 s, huge pages 2048 MB
+  1 thread :   7.53 /   7.38
+  4 threads:  24.30 /  22.84
+== round 5 4k_scatter
+4k_scatter  fill 2.41 s, huge pages 0 MB
+  1 thread :   7.60 /   7.23
+  4 threads:  32.71 /  30.58
+== round 5 4k_seq
+4k_seq      fill 2.40 s, huge pages 0 MB
+  1 thread :   7.70 /   7.43
+  4 threads:  36.20 /  34.99
+== round 5 uffd
+uffd        fill 1.43 s, huge pages 0 MB
+  1 thread :   8.26 /   8.17
+  4 threads:  38.78 /  37.41
+Sun Nov  8 10:49:38 AM EST 2026
+ALL DONE

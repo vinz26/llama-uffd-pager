@@ -1,0 +1,37 @@
+vclvm176-225.vcl.ncsu.edu
+6.8.0-54-generic
+Sun Nov  8 12:04:46 PM EST 2026
+always [madvise] never
+always defer defer+madvise [madvise] never
+12:05:46 8b_50_t3_huge_r1 exit=0 read_MB=134163 eval="1247.91 ms per token" output=IDENTICAL peak_KB=2187372 huge="835 of 955 blocks"
+12:09:13 8b_50_t3_normal_r1 exit=0 read_MB=207497 eval="4359.59 ms per token" output=IDENTICAL peak_KB=2579432 huge=""
+12:09:57 3b_50_t3_pager_r1 exit=0 read_MB=76231 eval="619.36 ms per token" output=IDENTICAL peak_KB=1074376 huge=""
+12:10:57 8b_50_t3_pager_r1 exit=0 read_MB=134042 eval="1226.42 ms per token" output=IDENTICAL peak_KB=2187548 huge=""
+12:11:32 3b_50_t3_huge_r1 exit=0 read_MB=76424 eval="498.09 ms per token" output=IDENTICAL peak_KB=1074556 huge="374 of 375 blocks"
+12:13:46 3b_50_t3_normal_r1 exit=0 read_MB=126681 eval="2005.46 ms per token" output=IDENTICAL peak_KB=1154804 huge=""
+12:14:53 8b_50_t3_huge_r2 exit=0 read_MB=133558 eval="1369.99 ms per token" output=IDENTICAL peak_KB=2187512 huge="835 of 955 blocks"
+12:17:10 3b_50_t3_normal_r2 exit=0 read_MB=126711 eval="2031.32 ms per token" output=IDENTICAL peak_KB=1154876 huge=""
+12:17:49 3b_50_t3_huge_r2 exit=0 read_MB=76348 eval="572.40 ms per token" output=IDENTICAL peak_KB=1074400 huge="371 of 375 blocks"
+12:18:29 3b_50_t3_pager_r2 exit=0 read_MB=76369 eval="569.36 ms per token" output=IDENTICAL peak_KB=1074348 huge=""
+12:19:32 8b_50_t3_pager_r2 exit=0 read_MB=133751 eval="1283.24 ms per token" output=IDENTICAL peak_KB=2187564 huge=""
+12:23:02 8b_50_t3_normal_r2 exit=0 read_MB=207473 eval="4434.69 ms per token" output=IDENTICAL peak_KB=2579432 huge=""
+12:23:41 3b_50_t3_pager_r3 exit=0 read_MB=76283 eval="555.20 ms per token" output=IDENTICAL peak_KB=1074380 huge=""
+12:24:20 3b_50_t3_huge_r3 exit=0 read_MB=76355 eval="562.45 ms per token" output=IDENTICAL peak_KB=1074524 huge="374 of 375 blocks"
+12:25:30 8b_50_t3_huge_r3 exit=0 read_MB=132999 eval="1417.53 ms per token" output=IDENTICAL peak_KB=2187520 huge="835 of 955 blocks"
+12:26:33 8b_50_t3_pager_r3 exit=0 read_MB=133789 eval="1274.46 ms per token" output=IDENTICAL peak_KB=2187648 huge=""
+12:28:48 3b_50_t3_normal_r3 exit=0 read_MB=126654 eval="2004.66 ms per token" output=IDENTICAL peak_KB=1154908 huge=""
+12:32:24 8b_50_t3_normal_r3 exit=0 read_MB=207474 eval="4509.29 ms per token" output=IDENTICAL peak_KB=2579412 huge=""
+12:34:41 3b_50_t3_normal_r4 exit=0 read_MB=126683 eval="2043.05 ms per token" output=IDENTICAL peak_KB=1154904 huge=""
+12:35:20 3b_50_t3_huge_r4 exit=0 read_MB=76449 eval="544.18 ms per token" output=IDENTICAL peak_KB=1074540 huge="371 of 375 blocks"
+12:36:26 8b_50_t3_huge_r4 exit=0 read_MB=133392 eval="1337.12 ms per token" output=IDENTICAL peak_KB=2187628 huge="835 of 955 blocks"
+12:39:58 8b_50_t3_normal_r4 exit=0 read_MB=207487 eval="4435.44 ms per token" output=IDENTICAL peak_KB=2579172 huge=""
+12:41:05 8b_50_t3_pager_r4 exit=0 read_MB=133482 eval="1345.64 ms per token" output=IDENTICAL peak_KB=2187632 huge=""
+12:41:39 3b_50_t3_pager_r4 exit=0 read_MB=76444 eval="483.90 ms per token" output=IDENTICAL peak_KB=1074512 huge=""
+12:43:55 3b_50_t3_normal_r5 exit=0 read_MB=126727 eval="2014.31 ms per token" output=IDENTICAL peak_KB=1154820 huge=""
+12:44:53 8b_50_t3_pager_r5 exit=0 read_MB=133999 eval="1188.72 ms per token" output=IDENTICAL peak_KB=2187468 huge=""
+12:45:56 8b_50_t3_huge_r5 exit=0 read_MB=134857 eval="1280.99 ms per token" output=IDENTICAL peak_KB=2187492 huge="835 of 955 blocks"
+12:49:22 8b_50_t3_normal_r5 exit=0 read_MB=207491 eval="4293.97 ms per token" output=IDENTICAL peak_KB=2579436 huge=""
+12:50:02 3b_50_t3_huge_r5 exit=0 read_MB=76303 eval="568.12 ms per token" output=IDENTICAL peak_KB=1074496 huge="374 of 375 blocks"
+12:50:37 3b_50_t3_pager_r5 exit=0 read_MB=76362 eval="500.82 ms per token" output=IDENTICAL peak_KB=1074372 huge=""
+Sun Nov  8 12:50:37 PM EST 2026
+ALL DONE

@@ -46,6 +46,9 @@ Every experiment run so far, in order, with where its files are. Use this as the
 | 23 | 11-07 to 11-08 | VCL-4 | **E6:** E5 on 8B: 8B at the 50% limit (2525 MB), unmodified vs pager, reads capped at none / 1000 / 500 MB/s, 3 shuffled rounds | `grid/llama-pager.h` (note E) | IDENTICAL, all exit 0; speedup 2.60x / 1.62x / **1.42x**, again equal to the read ratio at 500 MB/s. Under a cap the pager reads more: 128 / 134 / 141 GB. Table below | `e6_8b_slow_disk/` |
 | 24 | 11-08 | VCL-4 | **E7:** 5 runs at the other limits: 8B at 25% (1352 MB) and 75% (3698 MB), 3B at 50% (1128 MB), unmodified vs pager, 5 rounds in alternating order | `grid/llama-pager.h` | IDENTICAL, all exit 0; means: **8B 25%: 4022 vs 2026 (1.99x)**, rounds 1.79x-2.09x; 8B 75%: 3231 vs 1090 (2.96x); 3B 50%: 1967 vs 792 (2.48x). Table below | `e7_5runs/` |
 | 25 | 11-08 | VCL-4 | **E8:** no limit: unmodified vs unmodified with `--load-mode none` ("anon") vs pager, both models, 5 shuffled rounds, then perf record and perf stat on 3B | `grid/llama-pager.h` | IDENTICAL, all exit 0; very noisy (3B unmodified 110-287 ms). Best runs: 3B 110 / 108 / 122, 8B 242 / 244 / 244. Slow runs spend 35-41% of CPU spinning in OpenMP. Table below | `e8_overhead/` |
+| 26 | 11-08 | VCL-4 | **P6 microbenchmark** (the professor's page-layout question): `tests/page_layout_bench.c` sweeps 2 GB in order, as a matrix-vector product reads weights, with 1 and 4 threads; 5 layouts, 5 shuffled rounds | - | 1 thread: huge pages 8.24 GB/s vs 7.43 for 4 KB pages (+11%); 4 threads: all about 35-38 GB/s (memory bandwidth), scattered 4 KB pages 27.7. `MADV_COLLAPSE` works on a userfaultfd region, but often fails for lack of free 2 MB blocks | `p6_page_layout/bench.log` |
+| 27 | 11-08 | VCL-4 | **P6b:** `LLAMA_PAGER_HUGE=1` vs pager vs unmodified; no limit with `-t 4` and `-t 3` (5 rounds), 50% limit with `-t 4` (3 rounds) | `p6_page_layout/p6b/` code (note F) | IDENTICAL, all 78 exit 0; 958 of 962 (3B) and 2226 of 2346 (8B) blocks became huge pages. No limit, `-t 3`: 3B 150 / 156 / 154, 8B 334 / 325 / 325 (unmodified / pager / huge): no gain. `-t 4` too noisy to compare | `p6_page_layout/p6b/` |
+| 28 | 11-08 | VCL-4 | **P6c:** the 50% limit again with `-t 3`, 5 shuffled rounds, final huge-page code | `p6_page_layout/p6c/llama-pager.h` | IDENTICAL, all 30 exit 0; 3B: 2020 / **546 (3.70x)** / 549; 8B: 4407 / **1264 (3.49x)** / 1331 (0.95x of the pager). Huge pages give no gain; **3 threads help the pager.** Table below | `p6_page_layout/p6c/` |
 
 E2 and E3 were first run on VCL-3, but those results were lost with the machine, because the scripts then copied to the drive only at the end. They now copy after every run.
 
@@ -53,6 +56,7 @@ E2 and E3 were first run on VCL-3, but those results were lost with the machine,
 **Note B:** `step3/llama-pager.h` is the code for every step 3 run except the very first budget run, which crashed with `UFFDIO_COPY: Resource temporarily unavailable`; that run used the same file without the EAGAIN fix (decision D-49). The file was rebuilt from the current code by undoing the step 5a edits, and its function line numbers match those recorded during step 3.
 **Note C:** E1 ran just before the 100% budget fix. The fix only applies when the budget covers all the weights, so it doesn't change the plan at the 50% limit.
 **Note D:** E2's versions are the current code with features turned off by settings (`e2.sh`), so "first" is close to, but not exactly, the original first version.
+**Note F:** P6b ran with the first huge-page code, which also marked the region `MADV_HUGEPAGE`. The final code (P6c, and the repo) doesn't, because `MADV_COLLAPSE` doesn't need it. The kernel's counters showed no difference: `thp_collapse_alloc` rose by exactly the pager's own collapses (374 on 3B at 50%), and nothing was split.
 **Note E:** E5 and E6 cap reads with the cgroup io controller (`IOReadBandwidthMax` on `/dev/mapper/ubuntu-root`). The user's systemd doesn't get the io controller, so E5 and E6 start each run as a system unit with `sudo systemd-run --uid=<user>`, still as the same user. Before E5, a 1 GB read under a 200 MB/s cap took 5.4 s (0.3 s with no cap). Compare their runs only within each experiment.
 
 ## Slower disk (experiments 22-23, E5 and E6)
@@ -113,6 +117,44 @@ No memory limit, 5 shuffled rounds, ms per token, all IDENTICAL. "anon" is unmod
 - **perf stat:** the VM doesn't expose TLB or cache-miss counters (`not supported`). Page faults: unmodified 38.6 K, anon 530 K, pager 46.1 K.
 - **For the report:** the grid's 0.84x with no limit is mostly this noise. The pager's real cost with no limit is up to about 10% on 3B and too small to measure on 8B. Results with no limit and at 100% should be read as noisy.
 
+## Page layout and huge pages (experiments 26-28, P6)
+
+**The question** (the professor's, D-04): can the weights be placed in memory pages so that they suit the CPU's hardware prefetcher better? The pager installs every page with `UFFDIO_COPY`, which only makes 4 KB pages, at whatever physical addresses the kernel hands out. Pages next to each other in the file aren't next to each other in RAM, and each 4 KB page needs its own TLB entry. Intel's prefetchers also follow a stream only within a 4 KB page. A 2 MB huge page is physically contiguous and needs one TLB entry.
+
+**What was built:** `LLAMA_PAGER_HUGE=1` (off by default). The region starts on a 2 MB boundary. A background thread finds each 2 MB block that is never dropped (every block with no budget; with one, blocks holding only pinned layers and non-layer tensors). Once all of a block's pages are loaded, it calls `madvise(MADV_COLLAPSE)` on it, and the kernel copies the block into one huge page. `MADV_COLLAPSE` refuses a userfaultfd block with any page missing, so the block must be complete first. It finishes about 4 s after start-up on 3B, during loading and warm-up.
+
+**Microbenchmark (experiment 26),** GB/s, median of 5 rounds (each the median of 10 passes over 2 GB):
+
+| Layout | 1 thread | 4 threads | Huge pages obtained |
+|---|---|---|---|
+| 4 KB pages, filled in order | 7.43 | 35.0 | 0 |
+| 4 KB pages, filled in random order (scattered) | 7.40 | 27.7 | 0 |
+| 2 MB huge pages (`MADV_HUGEPAGE`) | 8.24 | 35.5 | 1958-2048 MB |
+| `UFFDIO_COPY` in 8 MB pieces, as the pager | 7.89 | 33.9 | 0 |
+| the same, then `MADV_COLLAPSE` | 7.99 | 37.9 | 64-2048 MB (failed in 4 of 5 rounds: no free 2 MB blocks) |
+
+**In llama.cpp (P6c, 50% limit, `-t 3`, 5 rounds, ms per token, mean ± sd):**
+
+| Model | Unmodified | Pager | Pager + huge pages | Huge-page blocks |
+|---|---|---|---|---|
+| 3B | 2020 ± 17 | 546 ± 55 (3.70x) | 549 ± 30 (3.68x) | 371-374 of 375 (742 MB) |
+| 8B | 4407 ± 82 | 1264 ± 60 (3.49x) | 1331 ± 68 (3.31x) | 835 of 955 (1670 MB) |
+
+- **Answer to the question:** huge pages can be used with userfaultfd, by collapsing complete blocks after they're loaded, but on this VM they give no gain. No limit: 154 vs 156 ms (3B), 325 vs 325 (8B). 50% limit: the same on 3B, 5% slower on 8B (slower in 4 of 5 rounds).
+- **Why, most likely:** with 4 threads the sweep is limited by memory bandwidth, the same for every layout (microbenchmark). llama.cpp's quantized dot products also do a lot of arithmetic per byte, so TLB misses and prefetch restarts are a small share of the time. Only one thread on its own gains (11%). The streamed layers, where most of the time under a limit goes, can't use huge pages, because they are dropped and reloaded every token. In a VM, whether the host backs guest memory with huge pages also matters, and the VM exposes no TLB counters to check.
+- **Not tried:** hugetlbfs (needs huge pages set aside by root, and UFFDIO_COPY of whole 2 MB pages); laying the file out so each layer starts on a 2 MB boundary.
+
+**Compute threads (found along the way):** with `-t 3` the pager is faster and unmodified llama.cpp slower than with `-t 4`, the grid's setting:
+
+| 50% limit, same machine | Unmodified `-t 4` | Unmodified `-t 3` | Pager `-t 4` | Pager `-t 3` |
+|---|---|---|---|---|
+| 3B | 1967 (E7) | 2020 | 792 (E7) | 546 |
+| 8B | 3771 (E4) | 4407 | 1473 (E4) | 1264 |
+
+- The pager's 3 workers need CPU time to read and copy (`UFFDIO_COPY`). With 4 compute threads on 4 vCPUs they compete, and compute threads wait at OpenMP barriers. With 3, one CPU is left for the workers.
+- **Each at its best thread count:** 8B 3771 / 1264 = **2.98x**, 3B 1967 / 546 = 3.60x. These come from different experiments on the same machine, so confirm in one session before quoting them as the headline.
+- Runs with `-t 3` are also much less noisy (no-limit spread about 10%, against up to 4x with `-t 4`).
+
 ## The grid (experiment 17)
 
 Mean of the runs that finished with identical output, which was all of them. Times are ms per token, and reads are MB per run. "Pinned" is the number of layers the pager keeps in memory.
@@ -148,6 +190,8 @@ Mean of the runs that finished with identical output, which was all of them. Tim
 - **One run per setting** up to experiment 10, **3 rounds** for A1 and A2, **3 or 6 rounds** in the grid, **5 rounds** for 8B at 25%, 50% and 75% and 3B at 50% (E4, E7), on VCL-4; one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token; A2's 1-worker runs varied 757-896).
 - **The hints baseline wasn't built** (D-68), so the grid compares 3 systems, not the 4 in the proposal.
 - **The pager is slower when memory isn't tight:** 0.73x to 0.90x at 100% and no limit in the grid. E8 shows most of that is run-to-run noise from OpenMP threads waiting on each other; best against best, the cost is about 11% on 3B and none on 8B.
+- **Compute threads:** every main result uses `-t 4` on 4 vCPUs, which leaves no CPU for the pager's workers. With `-t 3` the pager does better (P6c: 8B at 50% 1264 ms vs 1473 with `-t 4`), so the `-t 4` speedups understate it. Thread count wasn't tuned (T7 was cut).
+- **Huge pages:** tried (P6) and gave no gain on this VM; it may differ on bare metal.
 - **8B at the 25% limit is about 2x, not clearly above it:** 1.91x in the grid, 1.99x over 5 runs in E7, with one round at 1.79x. The success test is at 50%.
 - **The VCL disk is very fast** (12-25 GB/s, experiment 13, probably the host's memory), so these results show CPU and waiting costs, not SSD speed. E5 tested a slower disk by capping reads: at 500 MB/s both systems are limited by the disk, and the pager's lead falls from 2.29x to 1.63x on 3B (E5), and from 2.60x to 1.42x on 8B (E6), the ratio of bytes read. On a real SSD, expect the speedup to come close to the read ratio rather than grow.
 - **Swap** was measured on the VM's virtual disk; the swap setup used wasn't saved. Say so when reporting the swap numbers.

@@ -17,6 +17,7 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - Side-by-side version run and longer correctness runs (done): measured together on one machine, each idea's gain on 3B at the 50% limit, ending at 2.63x with loading ahead (E2). With two longer prompts at 128 tokens, the pager's output matches unmodified llama.cpp on both models (E3).
 - Success test with 5 runs and a slower disk (done): 8B at the 50% limit over 5 rounds, 1473 vs 3771 ms per token (2.56x, every round above 2x, E4). With disk reads capped at 500 MB/s, the speedup falls to the ratio of bytes read: from 2.29x to 1.63x on 3B (E5), and from 2.60x to 1.42x on 8B (E6).
 - 5 runs at the other limits and no-limit overhead (done): 8B at 25% is 1.99x, 8B at 75% 2.96x, 3B at 50% 2.48x (E7). With no limit, run-to-run noise dominates; best against best, the pager costs about 11% on 3B and nothing measurable on 8B (E8).
+- Huge pages, the professor's page-layout idea (done): `LLAMA_PAGER_HUGE=1` merges memory that is never dropped into 2 MB pages with `MADV_COLLAPSE`. It works with userfaultfd, but gives no gain on the VM (P6). Along the way: with 3 compute threads instead of 4 the pager does better, 3.49x on 8B at 50% (P6c).
 - Next: the report, due November 10, 2026. Results: `results/README.md`; charts: `results/charts/`.
 
 ## Where things are
@@ -57,6 +58,7 @@ It prints `[pager] on: ...` at the start and `[pager] faults served: ...` at the
 | `LLAMA_PAGER_AHEAD=0` | on | with a budget, don't load the next streamed layer ahead (no tripwires) |
 | `LLAMA_PAGER_DIRECT=0` | O_DIRECT on | read through the page cache instead |
 | `LLAMA_PAGER_MAP=1` | off | print the full layer map at start-up |
+| `LLAMA_PAGER_HUGE=1` | off | turn memory that is never dropped into 2 MB huge pages with `MADV_COLLAPSE` (experiment P6: no gain on VCL) |
 
 To run under a memory limit like the experiments: `systemd-run --user --scope -p MemoryMax=1105M -p MemorySwapMax=0 env LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 ./build/bin/llama-completion ...` (see `results/README.md`).
 

@@ -22,6 +22,8 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 | E6, slower disk on 8B | **Done**: 8B at the 50% limit: 2.60x with no cap, 1.42x at 500 MB/s (again the read ratio). Under a cap the pager reads about 10% more |
 | E7, 5 runs at other limits | **Done**: 8B at 25%: 1.99x (about 2x); 8B at 75%: 2.96x; 3B at 50%: 2.48x. All identical |
 | E8, no-limit overhead | **Done**: no-limit runs are too noisy for means (OpenMP threads waiting on each other). Best runs: the pager costs about 11% on 3B, nothing measurable on 8B |
+| P6, huge pages (the professor's idea) | **Done**: `LLAMA_PAGER_HUGE=1` merges memory that is never dropped into 2 MB pages with `MADV_COLLAPSE`. Works, output identical, but no gain on this VM |
+| Compute threads (found in P6c) | With `-t 3` the pager does better at 50%: 8B 1264 vs 1473 ms with `-t 4`. Worth one confirming run in a single session |
 | Charts | **Done**: `results/charts/`, made by `scripts/make_charts.py` |
 | Report | Not started |
 
@@ -35,7 +37,8 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 - The hints baseline wasn't built.
 - Everything ran on VCL virtual machines, not the bare-metal Linux with an NVMe SSD the proposal planned. The VM's disk is very fast, so real disk costs are hidden. E5 capped disk reads instead: at 500 MB/s the pager's lead falls to 1.63x, the ratio of bytes read.
 - Correctness testing is narrower than the proposal promised: the grid used one prompt, and E3 added 2 prompts for the pager at the 25% and 50% limits.
-- The huge-page idea wasn't tried.
+- The huge-page idea was tried (P6) and gave no gain on the VM; hugetlbfs and a 2 MB-aligned file layout weren't tried.
+- Every main result uses `-t 4` on 4 vCPUs; with `-t 3` the pager does better (P6c), so the `-t 4` speedups understate it.
 - Each grid setting has 3 runs, or 6 for some, not the 5 the proposal asks for. Only the success test (E4) has 5 runs.
 - The pager is slower when memory isn't tight: 0.73x to 0.90x at 100% and no limit in the grid. E8 shows this is mostly noise; best against best, it costs about 11% on 3B and nothing measurable on 8B.
 - 8B at the 25% limit is about 2x, not clearly above: 1.91x in the grid, 1.99x over 5 runs in E7.

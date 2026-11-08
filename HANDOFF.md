@@ -57,6 +57,10 @@ The pager wins whenever memory is tight, and is slower when it isn't (100% and n
 
 **No-limit overhead: E8** (`results/e8_overhead/`, no limit, 5 rounds, all identical): the runs are very noisy, with each system sometimes 2-4x slower than its best. Best runs: 3B unmodified 110, anonymous memory (`--load-mode none`) 108, pager 122 ms; 8B 242 / 244 / 244 ms. perf shows the slow runs spending 35-41% of their time with OpenMP threads spinning, waiting for a thread that lost its CPU (4 threads on 4 vCPUs). The grid's 0.84x is mostly this noise. The pager's own cost is about 11% on 3B and too small to see on 8B.
 
+**Huge pages, the professor's page-layout question: P6** (`results/p6_page_layout/`, D-69). `UFFDIO_COPY` only installs 4 KB pages, scattered in physical memory. The new setting `LLAMA_PAGER_HUGE=1` merges each 2 MB block that is never dropped into one huge page with `MADV_COLLAPSE`, once the block is fully loaded. It works with identical output, but gives no gain on this VM: 3B 549 vs 546 and 8B 1331 vs 1264 ms at 50% with `-t 3`, and equal with no limit. A microbenchmark shows why: huge pages make one thread 11% faster, but 4 threads are limited by memory bandwidth whatever the layout.
+
+**Compute threads (found in P6c):** with `-t 3` the pager is faster at 50% (8B 1264 vs 1473 ms with `-t 4`) and unmodified llama.cpp slower (4407 vs 3771), because the pager's workers need a CPU. Same-thread-count speedups: 3.70x (3B) and 3.49x (8B). Every main result uses `-t 4`, so they understate the pager.
+
 **The same steps, from the earlier experiments** (3B Q4_K_M, 1105 MB cgroup limit = 143 MB non-weight + 50% of the 1925 MB of weights, swap off, mean of 3 runs, generated text identical every time, each step a separate experiment on VCL-2):
 
 | | ms per token | vs unmodified |
