@@ -51,6 +51,8 @@ The pager wins whenever memory is tight, and is slower when it isn't (100% and n
 
 **Slower disk: E5** (`results/e5_slow_disk/`, 3B at the 50% limit, disk reads capped with the cgroup io controller, 3 rounds, all identical): 2.29x with no cap, 2.27x at 2000 MB/s (neither system reaches that rate), **1.63x at 500 MB/s**. At 500 MB/s both systems read at the cap, so the speedup equals the ratio of bytes read (124 vs 76 GB). On a slow disk the pager's lead shrinks to its read saving. Table in `results/README.md`.
 
+**Slower disk on 8B: E6** (`results/e6_8b_slow_disk/`, 8B at the 50% limit, same method, 3 rounds, all identical): 2.60x with no cap, 1.62x at 1000 MB/s, **1.42x at 500 MB/s**, again the read ratio. Under a cap the pager reads more, 128 GB with no cap against 141 GB at 500 MB/s. This is probably layers loaded ahead being evicted and read again. It wasn't fixed.
+
 **The same steps, from the earlier experiments** (3B Q4_K_M, 1105 MB cgroup limit = 143 MB non-weight + 50% of the 1925 MB of weights, swap off, mean of 3 runs, generated text identical every time, each step a separate experiment on VCL-2):
 
 | | ms per token | vs unmodified |

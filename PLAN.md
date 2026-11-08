@@ -19,6 +19,9 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 | E3, longer correctness runs | **Done** on the new machine: all 8 pager runs match unmodified llama.cpp byte for byte |
 | E4, success test with 5 runs | **Done**: 8B at the 50% limit, 5 rounds, all identical: normal 3771, pager 1473 ms per token (2.56x), every round above 2x |
 | E5, slower disk | **Done**: 3B at the 50% limit with disk reads capped: 2.29x with no cap, 1.63x at 500 MB/s, where the speedup equals the read ratio |
+| E6, slower disk on 8B | **Done**: 8B at the 50% limit: 2.60x with no cap, 1.42x at 500 MB/s (again the read ratio). Under a cap the pager reads about 10% more |
+| E7, 5 runs at other limits | Running: 8B at 25% and 75%, 3B at 50% |
+| E8, no-limit overhead | Queued: unmodified vs anonymous memory vs pager, plus perf profiles |
 | Charts | **Done**: `results/charts/`, made by `scripts/make_charts.py` |
 | Report | Not started |
 

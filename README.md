@@ -15,7 +15,7 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - 100% budget (done): if the budget covers all the weights, every layer is pinned and nothing is streamed.
 - 8B model and experiment grid (done): 108 runs across 2 models, 4 memory limits plus no limit, and 3 systems (unmodified, swap, pager), all with identical output. **8B at the 50% limit: 1729 ms per token vs 4630 for unmodified llama.cpp (2.68x faster, mean of 3 runs), which meets the proposal's goal of at least 2x.**
 - Side-by-side version run and longer correctness runs (done): measured together on one machine, each idea's gain on 3B at the 50% limit, ending at 2.63x with loading ahead (E2). With two longer prompts at 128 tokens, the pager's output matches unmodified llama.cpp on both models (E3).
-- Success test with 5 runs and a slower disk (done): 8B at the 50% limit over 5 rounds, 1473 vs 3771 ms per token (2.56x, every round above 2x, E4). With disk reads capped at 500 MB/s, the 3B speedup falls from 2.29x to 1.63x, the ratio of bytes read (E5).
+- Success test with 5 runs and a slower disk (done): 8B at the 50% limit over 5 rounds, 1473 vs 3771 ms per token (2.56x, every round above 2x, E4). With disk reads capped at 500 MB/s, the speedup falls to the ratio of bytes read: from 2.29x to 1.63x on 3B (E5), and from 2.60x to 1.42x on 8B (E6).
 - Next: the report, due November 10, 2026. Results: `results/README.md`; charts: `results/charts/`.
 
 ## Where things are

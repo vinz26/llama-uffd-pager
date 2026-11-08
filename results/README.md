@@ -14,7 +14,7 @@ Every experiment run so far, in order, with where its files are. Use this as the
 | VCL-1 | baseline, fio, milestones 1-2 (2026-10-19 to 10-22) | KVM VM, kernel 6.8.0-54, 4 CPUs, 7.8 GB, no swap. Details in `../RUNLOG.md` section 1. No longer available. |
 | VCL-2 `152.7.177.151` | milestone 3 to A3 (2026-10-29 to 11-01) | KVM VM, Ubuntu 24.04.5, kernel 6.8.0-147, Intel Xeon (Icelake) 4 vCPUs, 7.8 GiB, 2 GB swap, virtio disk (512 B blocks), ext4. Full details: `environment_vcl_152.7.177.151.txt`. |
 | VCL-3 `vclvm178-254` | E1, pilot, grid (2026-11-06 to 11-07) | Kernel 6.8.0-54, 4 threads used. Other details weren't saved. No longer available: access was lost, and its `/home` with it. |
-| VCL-4 `vclvm176-225` | 8B layer-map check, E2, E3, E4, E5 (2026-11-07) | Kernel 6.8.0-54, Intel Xeon (Skylake) 4 vCPUs, 7.8 GiB, 2 GB swap. Unmodified output for both models, and 3B pager output, match VCL-3 byte for byte. |
+| VCL-4 `vclvm176-225` | 8B layer-map check, E2 to E8 (2026-11-07 to 11-08) | Kernel 6.8.0-54, Intel Xeon (Skylake) 4 vCPUs, 7.8 GiB, 2 GB swap. Unmodified output for both models, and 3B pager output, match VCL-3 byte for byte. |
 
 ## Experiments
 
@@ -43,6 +43,7 @@ Every experiment run so far, in order, with where its files are. Use this as the
 | 20 | 11-07 | VCL-4 | **E3:** correctness with 2 other prompts (one long, `-b 64`), 128 tokens, both models, pager at the 25% and 50% limits | `grid/llama-pager.h` | all 8 pager runs IDENTICAL to unmodified with no limit | `e3_correctness/` |
 | 21 | 11-07 | VCL-4 | **E4:** the success test with 5 runs: 8B at the 50% limit (2525 MB), unmodified vs pager, 5 rounds in alternating order | `grid/llama-pager.h` | IDENTICAL, all exit 0; means: normal 3771 ± 135, pager 1473 ± 115 (**2.56x**); every round 2.28x-2.80x, slowest pager vs fastest normal 2.24x; 203 vs 129 GB read; peak memory 2.46 / 2.09 GiB | `e4_8b_5runs/` |
 | 22 | 11-07 | VCL-4 | **E5:** slower disk: 3B at the 50% limit (1128 MB), unmodified vs pager, disk reads capped at none / 2000 / 500 MB/s, 3 shuffled rounds | `grid/llama-pager.h` (note E) | IDENTICAL, all exit 0; speedup 2.29x / 2.27x / **1.63x**. At 500 MB/s both sit at the cap, and the speedup equals the read ratio (124 vs 76 GB). Table below | `e5_slow_disk/` |
+| 23 | 11-07 to 11-08 | VCL-4 | **E6:** E5 on 8B: 8B at the 50% limit (2525 MB), unmodified vs pager, reads capped at none / 1000 / 500 MB/s, 3 shuffled rounds | `grid/llama-pager.h` (note E) | IDENTICAL, all exit 0; speedup 2.60x / 1.62x / **1.42x**, again equal to the read ratio at 500 MB/s. Under a cap the pager reads more: 128 / 134 / 141 GB. Table below | `e6_8b_slow_disk/` |
 
 E2 and E3 were first run on VCL-3, but those results were lost with the machine, because the scripts then copied to the drive only at the end. They now copy after every run.
 
@@ -50,9 +51,11 @@ E2 and E3 were first run on VCL-3, but those results were lost with the machine,
 **Note B:** `step3/llama-pager.h` is the code for every step 3 run except the very first budget run, which crashed with `UFFDIO_COPY: Resource temporarily unavailable`; that run used the same file without the EAGAIN fix (decision D-49). The file was rebuilt from the current code by undoing the step 5a edits, and its function line numbers match those recorded during step 3.
 **Note C:** E1 ran just before the 100% budget fix. The fix only applies when the budget covers all the weights, so it doesn't change the plan at the 50% limit.
 **Note D:** E2's versions are the current code with features turned off by settings (`e2.sh`), so "first" is close to, but not exactly, the original first version.
-**Note E:** E5 caps reads with the cgroup io controller (`IOReadBandwidthMax` on `/dev/mapper/ubuntu-root`). The user's systemd doesn't get the io controller, so E5 starts each run as a system unit with `sudo systemd-run --uid=<user>`, still as the same user. Before E5, a 1 GB read under a 200 MB/s cap took 5.4 s (0.3 s with no cap). Compare E5's runs only with each other.
+**Note E:** E5 and E6 cap reads with the cgroup io controller (`IOReadBandwidthMax` on `/dev/mapper/ubuntu-root`). The user's systemd doesn't get the io controller, so E5 and E6 start each run as a system unit with `sudo systemd-run --uid=<user>`, still as the same user. Before E5, a 1 GB read under a 200 MB/s cap took 5.4 s (0.3 s with no cap). Compare their runs only within each experiment.
 
-## Slower disk (experiment 22, E5)
+## Slower disk (experiments 22-23, E5 and E6)
+
+**E5 (experiment 22)**
 
 3B at the 50% limit, mean of 3 runs, all IDENTICAL. Times are ms per token; "rate" is GB read divided by the whole run's time.
 
@@ -62,9 +65,19 @@ E2 and E3 were first run on VCL-3, but those results were lost with the machine,
 | 2000 MB/s | 1814 ± 143 | 799 ± 12 | 2.27x | 123.7 / 75.0 | 1035 / 1430 |
 | 500 MB/s | 4036 ± 3 | 2482 ± 7 | **1.63x** | 123.7 / 76.0 | 473 / 472 |
 
+**E6 (experiment 23):** 8B at the 50% limit, same method, caps of 1000 and 500 MB/s.
+
+| Read cap | Unmodified | Pager | Pager vs unmodified | GB read: unmodified / pager | Read ratio | Rate, MB/s: unmodified / pager |
+|---|---|---|---|---|---|---|
+| none | 3967 ± 37 | 1526 ± 42 | 2.60x | 202.6 / 128.5 | 1.58x | 1079 / 1771 |
+| 1000 MB/s | 5034 ± 27 | 3104 ± 3 | 1.62x | 202.6 / 134.5 | 1.51x | 867 / 939 |
+| 500 MB/s | 9243 ± 2 | 6520 ± 4 | **1.42x** | 202.6 / 141.3 | 1.43x | 475 / 474 |
+
 - **At 2000 MB/s nothing changes:** neither system reads that fast on average, so the cap is never reached.
 - **At 500 MB/s both systems read at the cap,** so time follows bytes read. The speedup (1.63x) equals the ratio of bytes read (1.63x), so the only gain left is reading 39% less.
 - **On the fast disk the pager gains more than its read saving** (2.29x against a 1.66x read ratio). The extra comes from fewer, larger reads and loading ahead, which hide waiting. On a slow disk the waiting goes back to being transfer time.
+- **8B (E6) behaves the same way:** at 500 MB/s both read at the cap, and the speedup (1.42x) equals the read ratio (1.43x).
+- **Under a cap the 8B pager reads more:** 128 GB with no cap, 134 at 1000 MB/s, 141 at 500 MB/s, the same in every round. That's about 10% extra on the slowest disk, which costs it part of its lead. 3B barely shows this (76 → 78 GB). Our guess, not checked: on a slow disk, layers loaded ahead are evicted and read again before they're used. Without it, the 500 MB/s result would be near 202.6 / 128.5 = 1.58x.
 - **For the report:** on a slower disk the pager is still faster and its output is still identical, but its advantage shrinks to the read ratio. This replaces the earlier guess that a real SSD would make the advantage larger.
 
 ## The grid (experiment 17)
@@ -102,7 +115,7 @@ Mean of the runs that finished with identical output, which was all of them. Tim
 - **One run per setting** up to experiment 10, **3 rounds** for A1 and A2, **3 or 6 rounds** in the grid, **5 rounds** only for the success test (E4); one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token; A2's 1-worker runs varied 757-896).
 - **The hints baseline wasn't built** (D-68), so the grid compares 3 systems, not the 4 in the proposal.
 - **The pager is slower when memory isn't tight:** 0.73x to 0.90x at 100% and no limit. **8B at the 25% limit reached 1.91x**, below 2x, though the success test is at 50%.
-- **The VCL disk is very fast** (12-25 GB/s, experiment 13, probably the host's memory), so these results show CPU and waiting costs, not SSD speed. E5 tested a slower disk by capping reads: at 500 MB/s both systems are limited by the disk, and the pager's lead falls from 2.29x to 1.63x, the ratio of bytes read. On a real SSD, expect the speedup to come close to the read ratio rather than grow.
+- **The VCL disk is very fast** (12-25 GB/s, experiment 13, probably the host's memory), so these results show CPU and waiting costs, not SSD speed. E5 tested a slower disk by capping reads: at 500 MB/s both systems are limited by the disk, and the pager's lead falls from 2.29x to 1.63x on 3B (E5), and from 2.60x to 1.42x on 8B (E6), the ratio of bytes read. On a real SSD, expect the speedup to come close to the read ratio rather than grow.
 - **Swap** was measured on the VM's virtual disk; the swap setup used wasn't saved. Say so when reporting the swap numbers.
 - **Virtual machines**, not the bare-metal Linux with an NVMe SSD the proposal planned; the VCL disk is virtual and may be cached by the host.
 - **Correctness:** the grid used one prompt; E3 added 2 prompts at 128 tokens, for the pager at the 25% and 50% limits only.

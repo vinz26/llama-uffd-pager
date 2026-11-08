@@ -599,6 +599,7 @@ Template:
 - E3 (2026-11-07, VCL-4): 2 other prompts at 128 tokens, both models; every pager run at the 25% and 50% limits IDENTICAL to unmodified.
 - E4 (2026-11-07, VCL-4), the success test with the proposal's 5 runs: **8B at 50%: normal 3771 ± 135, pager 1473 ± 115 ms per token (2.56x)**, all IDENTICAL. Every round is above 2x (2.28x-2.80x), and so is the slowest pager run against the fastest normal run (2.24x).
 - E5 (2026-11-07, VCL-4, 3B at 50%, disk reads capped with the cgroup io controller, 3 rounds, all IDENTICAL): 2.29x with no cap, 2.27x at 2000 MB/s (never reached), **1.63x at 500 MB/s**. There both systems read at the cap, so the speedup equals the read ratio. A slower disk shrinks the pager's lead to its read saving; it doesn't grow it, as had been guessed.
+- E6 (2026-11-08, VCL-4, the same on 8B at 50%, all IDENTICAL): 2.60x with no cap, 1.62x at 1000 MB/s, **1.42x at 500 MB/s**, again equal to the read ratio. Under a cap the pager reads more (128 → 134 → 141 GB), probably layers loaded ahead being evicted and read again; not fixed (no code changes before the deadline).
 - Full tables: `results/README.md`; charts: `results/charts/`.
 
 ---
