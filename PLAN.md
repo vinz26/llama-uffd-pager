@@ -17,6 +17,8 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 | `token_embd` on demand (T2) | Not done, and not needed for the goal |
 | E2, side-by-side version run | **Done** on the new machine: 15 runs, all with identical output. The full pager is 2.63x faster than unmodified |
 | E3, longer correctness runs | **Done** on the new machine: all 8 pager runs match unmodified llama.cpp byte for byte |
+| E4, success test with 5 runs | **Done**: 8B at the 50% limit, 5 rounds, all identical: normal 3771, pager 1473 ms per token (2.56x), every round above 2x |
+| E5, slower disk | **Done**: 3B at the 50% limit with disk reads capped: 2.29x with no cap, 1.63x at 500 MB/s, where the speedup equals the read ratio |
 | Charts | **Done**: `results/charts/`, made by `scripts/make_charts.py` |
 | Report | Not started |
 
@@ -28,13 +30,13 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 
 **The report must say:**
 - The hints baseline wasn't built.
-- Everything ran on VCL virtual machines, not the bare-metal Linux with an NVMe SSD the proposal planned. The VM's disk is very fast, so real disk costs are probably hidden.
+- Everything ran on VCL virtual machines, not the bare-metal Linux with an NVMe SSD the proposal planned. The VM's disk is very fast, so real disk costs are hidden. E5 capped disk reads instead: at 500 MB/s the pager's lead falls to 1.63x, the ratio of bytes read.
 - Correctness testing is narrower than the proposal promised: the grid used one prompt, and E3 added 2 prompts for the pager at the 25% and 50% limits.
 - The huge-page idea wasn't tried.
-- Each setting has 3 runs, or 6 for some, not the 5 the proposal asks for.
+- Each grid setting has 3 runs, or 6 for some, not the 5 the proposal asks for. Only the success test (E4) has 5 runs.
 - The pager is slower when memory isn't tight: 0.73x to 0.90x at 100% and no limit.
 - 8B at the 25% limit reached 1.91x, below 2x.
-- E2 and E3 ran on a different machine from the grid.
+- E2 to E5 ran on a different machine from the grid. E5 ran as system units (needed for the disk cap), so compare its runs only with each other.
 - E2's "first pager" is the current code with features turned off, not the original code.
 
 ## Deadline update: 4-day plan (follow this one)

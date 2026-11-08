@@ -47,6 +47,10 @@ The pager wins whenever memory is tight, and is slower when it isn't (100% and n
 
 **Correctness: E3** (`results/e3_correctness/`): two other prompts at 128 tokens, one long enough to fill in several batches, on both models. All 8 pager runs at the 25% and 50% limits match unmodified llama.cpp byte for byte.
 
+**Success test with 5 runs: E4** (`results/e4_8b_5runs/`, 8B at the 50% limit, 5 rounds in alternating order, all identical): normal 3771 ± 135, pager 1473 ± 115 ms per token, **2.56x**. Every round is between 2.28x and 2.80x. It ran on a different machine from the grid's 2.68x.
+
+**Slower disk: E5** (`results/e5_slow_disk/`, 3B at the 50% limit, disk reads capped with the cgroup io controller, 3 rounds, all identical): 2.29x with no cap, 2.27x at 2000 MB/s (neither system reaches that rate), **1.63x at 500 MB/s**. At 500 MB/s both systems read at the cap, so the speedup equals the ratio of bytes read (124 vs 76 GB). On a slow disk the pager's lead shrinks to its read saving. Table in `results/README.md`.
+
 **The same steps, from the earlier experiments** (3B Q4_K_M, 1105 MB cgroup limit = 143 MB non-weight + 50% of the 1925 MB of weights, swap off, mean of 3 runs, generated text identical every time, each step a separate experiment on VCL-2):
 
 | | ms per token | vs unmodified |
@@ -139,7 +143,8 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 - `pgrep -f llama-completion` inside an SSH command matches the SSH command itself; use `pgrep -x llama-completio` (process names are cut to 15 characters).
 - Don't rebuild while an experiment runs: the running script would pick up the new binary.
 - In perf 6.8, sort per thread with `--sort pid,...` (`tid` isn't a key, and `--tid` filters wrongly without it).
-- The VCL disk reads at 12-25 GB/s (probably host memory, `results/fio_vcl2`), much faster than an SSD. State this in the report.
+- The VCL disk reads at 12-25 GB/s (probably host memory, `results/fio_vcl2`), much faster than an SSD. State this in the report, along with E5: with reads capped at 500 MB/s, the speedup falls to the read ratio (1.63x).
+- E5 needs `sudo systemd-run --uid=$(id -u)` (a system unit): `IOReadBandwidthMax` has no effect under `systemd-run --user`, because the io controller isn't delegated to the user's systemd.
 - A 16-token output isn't a byte prefix of the 64-token one: llama-completion adds `\n\n` at the end. Compare runs with the same `-n`.
 - **A VCL machine can disappear with everything in `/home`.** We lost `vclvm178-254` this way, along with any E2 and E3 results, because those scripts then copied to the drive only when they finished. They were rerun on a new machine and now copy after every run. Do the same in any new script.
 - `tests/check_layer_map.py` needs `numpy` (`sudo apt-get install python3-numpy python3-yaml python3-tqdm`); without it the Python map comes out empty. `scripts/make_charts.py` needs `python3-matplotlib`.

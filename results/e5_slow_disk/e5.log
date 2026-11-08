@@ -1,0 +1,24 @@
+vclvm176-225.vcl.ncsu.edu
+6.8.0-54-generic
+Sat Nov  7 08:27:23 PM EST 2026
+device: /dev/mapper/ubuntu-root
+20:28:16 pager_2000_r1 exit=0 seconds=53 read_MB=76762 eval="794.58 ms per token" output=IDENTICAL
+20:31:02 pager_500_r1 exit=0 seconds=165 read_MB=77967 eval="2486.62 ms per token" output=IDENTICAL
+20:33:00 normal_2000_r1 exit=0 seconds=118 read_MB=126688 eval="1751.30 ms per token" output=IDENTICAL
+20:37:28 normal_500_r1 exit=0 seconds=268 read_MB=126550 eval="4032.76 ms per token" output=IDENTICAL
+20:39:23 normal_none_r1 exit=0 seconds=115 read_MB=126866 eval="1715.85 ms per token" output=IDENTICAL
+20:40:05 pager_none_r1 exit=0 seconds=41 read_MB=76509 eval="590.77 ms per token" output=IDENTICAL
+20:42:00 normal_2000_r2 exit=0 seconds=115 read_MB=126660 eval="1714.15 ms per token" output=IDENTICAL
+20:44:45 pager_500_r2 exit=0 seconds=165 read_MB=77901 eval="2484.77 ms per token" output=IDENTICAL
+20:46:45 normal_none_r2 exit=0 seconds=119 read_MB=126650 eval="1765.59 ms per token" output=IDENTICAL
+20:51:13 normal_500_r2 exit=0 seconds=268 read_MB=126649 eval="4037.18 ms per token" output=IDENTICAL
+20:52:09 pager_2000_r2 exit=0 seconds=55 read_MB=76654 eval="812.25 ms per token" output=IDENTICAL
+20:53:00 pager_none_r2 exit=0 seconds=51 read_MB=76498 eval="754.00 ms per token" output=IDENTICAL
+20:57:28 normal_500_r3 exit=0 seconds=268 read_MB=126725 eval="4039.08 ms per token" output=IDENTICAL
+20:59:28 normal_none_r3 exit=0 seconds=119 read_MB=126686 eval="1734.24 ms per token" output=IDENTICAL
+21:00:30 pager_none_r3 exit=0 seconds=62 read_MB=76411 eval="929.07 ms per token" output=IDENTICAL
+21:03:15 pager_500_r3 exit=0 seconds=165 read_MB=77540 eval="2474.11 ms per token" output=IDENTICAL
+21:05:29 normal_2000_r3 exit=0 seconds=134 read_MB=126672 eval="1977.49 ms per token" output=IDENTICAL
+21:06:23 pager_2000_r3 exit=0 seconds=53 read_MB=76846 eval="789.82 ms per token" output=IDENTICAL
+Sat Nov  7 09:06:23 PM EST 2026
+ALL DONE

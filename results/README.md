@@ -14,7 +14,7 @@ Every experiment run so far, in order, with where its files are. Use this as the
 | VCL-1 | baseline, fio, milestones 1-2 (2026-10-19 to 10-22) | KVM VM, kernel 6.8.0-54, 4 CPUs, 7.8 GB, no swap. Details in `../RUNLOG.md` section 1. No longer available. |
 | VCL-2 `152.7.177.151` | milestone 3 to A3 (2026-10-29 to 11-01) | KVM VM, Ubuntu 24.04.5, kernel 6.8.0-147, Intel Xeon (Icelake) 4 vCPUs, 7.8 GiB, 2 GB swap, virtio disk (512 B blocks), ext4. Full details: `environment_vcl_152.7.177.151.txt`. |
 | VCL-3 `vclvm178-254` | E1, pilot, grid (2026-11-06 to 11-07) | Kernel 6.8.0-54, 4 threads used. Other details weren't saved. No longer available: access was lost, and its `/home` with it. |
-| VCL-4 `vclvm176-225` | 8B layer-map check, E2, E3 (2026-11-07) | Kernel 6.8.0-54, Intel Xeon (Skylake) 4 vCPUs, 7.8 GiB, 2 GB swap. Unmodified output for both models, and 3B pager output, match VCL-3 byte for byte. |
+| VCL-4 `vclvm176-225` | 8B layer-map check, E2, E3, E4, E5 (2026-11-07) | Kernel 6.8.0-54, Intel Xeon (Skylake) 4 vCPUs, 7.8 GiB, 2 GB swap. Unmodified output for both models, and 3B pager output, match VCL-3 byte for byte. |
 
 ## Experiments
 
@@ -41,6 +41,8 @@ Every experiment run so far, in order, with where its files are. Use this as the
 | 18 | 11-07 | VCL-4 | 8B layer map vs gguf-py's reader | `grid/llama-pager.h` | map SAME (36 lines); every tensor inside exactly one piece of its own layer; 36 shared pages | `layer_map_8b/` |
 | 19 | 11-07 | VCL-4 | **E2:** what each idea gained, all versions side by side, 3B at the 50% limit (1128 MB), 3 shuffled rounds | `grid/llama-pager.h` (note D) | IDENTICAL; means: normal 1832, first 2394, + O_DIRECT 8 MB 1075, + 3 workers 1112, **+ loading ahead 697 (2.63x)**; 127 vs 76 GB read | `e2_versions/` |
 | 20 | 11-07 | VCL-4 | **E3:** correctness with 2 other prompts (one long, `-b 64`), 128 tokens, both models, pager at the 25% and 50% limits | `grid/llama-pager.h` | all 8 pager runs IDENTICAL to unmodified with no limit | `e3_correctness/` |
+| 21 | 11-07 | VCL-4 | **E4:** the success test with 5 runs: 8B at the 50% limit (2525 MB), unmodified vs pager, 5 rounds in alternating order | `grid/llama-pager.h` | IDENTICAL, all exit 0; means: normal 3771 ± 135, pager 1473 ± 115 (**2.56x**); every round 2.28x-2.80x, slowest pager vs fastest normal 2.24x; 203 vs 129 GB read; peak memory 2.46 / 2.09 GiB | `e4_8b_5runs/` |
+| 22 | 11-07 | VCL-4 | **E5:** slower disk: 3B at the 50% limit (1128 MB), unmodified vs pager, disk reads capped at none / 2000 / 500 MB/s, 3 shuffled rounds | `grid/llama-pager.h` (note E) | IDENTICAL, all exit 0; speedup 2.29x / 2.27x / **1.63x**. At 500 MB/s both sit at the cap, and the speedup equals the read ratio (124 vs 76 GB). Table below | `e5_slow_disk/` |
 
 E2 and E3 were first run on VCL-3, but those results were lost with the machine, because the scripts then copied to the drive only at the end. They now copy after every run.
 
@@ -48,6 +50,22 @@ E2 and E3 were first run on VCL-3, but those results were lost with the machine,
 **Note B:** `step3/llama-pager.h` is the code for every step 3 run except the very first budget run, which crashed with `UFFDIO_COPY: Resource temporarily unavailable`; that run used the same file without the EAGAIN fix (decision D-49). The file was rebuilt from the current code by undoing the step 5a edits, and its function line numbers match those recorded during step 3.
 **Note C:** E1 ran just before the 100% budget fix. The fix only applies when the budget covers all the weights, so it doesn't change the plan at the 50% limit.
 **Note D:** E2's versions are the current code with features turned off by settings (`e2.sh`), so "first" is close to, but not exactly, the original first version.
+**Note E:** E5 caps reads with the cgroup io controller (`IOReadBandwidthMax` on `/dev/mapper/ubuntu-root`). The user's systemd doesn't get the io controller, so E5 starts each run as a system unit with `sudo systemd-run --uid=<user>`, still as the same user. Before E5, a 1 GB read under a 200 MB/s cap took 5.4 s (0.3 s with no cap). Compare E5's runs only with each other.
+
+## Slower disk (experiment 22, E5)
+
+3B at the 50% limit, mean of 3 runs, all IDENTICAL. Times are ms per token; "rate" is GB read divided by the whole run's time.
+
+| Read cap | Unmodified | Pager | Pager vs unmodified | GB read: unmodified / pager | Rate, MB/s: unmodified / pager |
+|---|---|---|---|---|---|
+| none | 1739 ± 25 | 758 ± 169 | 2.29x | 123.8 / 74.7 | 1077 / 1490 |
+| 2000 MB/s | 1814 ± 143 | 799 ± 12 | 2.27x | 123.7 / 75.0 | 1035 / 1430 |
+| 500 MB/s | 4036 ± 3 | 2482 ± 7 | **1.63x** | 123.7 / 76.0 | 473 / 472 |
+
+- **At 2000 MB/s nothing changes:** neither system reads that fast on average, so the cap is never reached.
+- **At 500 MB/s both systems read at the cap,** so time follows bytes read. The speedup (1.63x) equals the ratio of bytes read (1.63x), so the only gain left is reading 39% less.
+- **On the fast disk the pager gains more than its read saving** (2.29x against a 1.66x read ratio). The extra comes from fewer, larger reads and loading ahead, which hide waiting. On a slow disk the waiting goes back to being transfer time.
+- **For the report:** on a slower disk the pager is still faster and its output is still identical, but its advantage shrinks to the read ratio. This replaces the earlier guess that a real SSD would make the advantage larger.
 
 ## The grid (experiment 17)
 
@@ -81,12 +99,12 @@ Mean of the runs that finished with identical output, which was all of them. Tim
 - Time per token: llama.cpp's `eval time` line (63 runs after the first token; warmup and prompt are separate).
 
 ## Caveats to state in the report
-- **One run per setting** up to experiment 10, **3 rounds** for A1 and A2, **3 or 6 rounds** in the grid; one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token; A2's 1-worker runs varied 757-896).
+- **One run per setting** up to experiment 10, **3 rounds** for A1 and A2, **3 or 6 rounds** in the grid, **5 rounds** only for the success test (E4); one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token; A2's 1-worker runs varied 757-896).
 - **The hints baseline wasn't built** (D-68), so the grid compares 3 systems, not the 4 in the proposal.
 - **The pager is slower when memory isn't tight:** 0.73x to 0.90x at 100% and no limit. **8B at the 25% limit reached 1.91x**, below 2x, though the success test is at 50%.
-- **The VCL disk is very fast** (12-25 GB/s, experiment 13, probably the host's memory), so these results show CPU and waiting costs, not SSD speed. On a real SSD both normal llama.cpp and the pager would be slower, and reading less (the pager's advantage) would matter more.
+- **The VCL disk is very fast** (12-25 GB/s, experiment 13, probably the host's memory), so these results show CPU and waiting costs, not SSD speed. E5 tested a slower disk by capping reads: at 500 MB/s both systems are limited by the disk, and the pager's lead falls from 2.29x to 1.63x, the ratio of bytes read. On a real SSD, expect the speedup to come close to the read ratio rather than grow.
 - **Swap** was measured on the VM's virtual disk; the swap setup used wasn't saved. Say so when reporting the swap numbers.
 - **Virtual machines**, not the bare-metal Linux with an NVMe SSD the proposal planned; the VCL disk is virtual and may be cached by the host.
 - **Correctness:** the grid used one prompt; E3 added 2 prompts at 128 tokens, for the pager at the 25% and 50% limits only.
-- Several different VCL machines (experiments 1-4, 5-14, 15-17, and the E2 and E3 rerun); don't compare absolute numbers across them. For example, unmodified 3B at the 50% limit took about 1120 ms per token on VCL-2 and 2320 on VCL-3, with slightly different limits. All grid runs are on one machine.
+- Several different VCL machines (experiments 1-4, 5-14, 15-17, and 18-22); don't compare absolute numbers across them. For example, unmodified 3B at the 50% limit took about 1120 ms per token on VCL-2 and 2320 on VCL-3, with slightly different limits. All grid runs are on one machine.
 - The perf runs (16 tokens) are a bit slower than unprofiled runs.

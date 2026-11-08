@@ -158,7 +158,7 @@ The biggest pager cost left is copying each chunk from the read buffer into the 
 Either would be a good extension (O-6).
 
 ### P3. VM vs bare metal (O-2)
-All numbers are from a VCL virtual machine whose disk is served at memory speed. On a real SSD both unmodified llama.cpp and the pager would wait more on the disk, and reading 40% less would matter more. A few key runs on bare metal would make the report stronger, if a machine is available.
+All numbers are from a VCL virtual machine whose disk is served at memory speed. E5 capped disk reads to imitate a slower disk: at 500 MB/s both systems are limited by the disk, and the pager's lead falls to the ratio of bytes read (1.63x, from 2.29x with no cap). A few key runs on bare metal would make the report stronger, if a machine is available.
 
 ### P4. Known race: a range loaded for a layer that was just evicted
 If a worker is loading a range (ahead or for a fault) while another worker evicts that layer, the pages are installed after the eviction and stay until the layer is evicted again (D-56, D-61). At most one chunk per worker; never seen in the counters. Fix if needed: after a loaded-ahead range finishes, check under the lock whether its layer is still in `g->loaded`, and if not, `madvise(MADV_DONTNEED)` that range (rounded inward).
