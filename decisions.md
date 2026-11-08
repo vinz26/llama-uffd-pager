@@ -595,7 +595,9 @@ Template:
 - Grid (2026-11-06 to 11-07, 108 runs on one machine, all IDENTICAL): **8B at 50%: normal 4630, pager 1729 ms per token (2.68x). The proposal's success test is met.**
 - Other pager results against unmodified: 8B 1.91x at 25%, 2.97x at 75%; 3B 2.10x at 25%, 2.48x at 50%, 3.64x at 75%. At 100% and no limit the pager is slower (0.73x to 0.90x).
 - Swap is slower than unmodified at every limit below 100%, 8B at 25% most of all (24501 ms per token, 0.18x).
-- Full table: `results/README.md`.
+- E2 (2026-11-07, VCL-4, 3B at 50%, 3 rounds, all IDENTICAL), each idea measured side by side: normal 1832; first 2394 (0.77x); + O_DIRECT 8 MB 1075 (1.70x); + 3 workers 1112 (1.65x, no gain on its own); **+ loading ahead 697 (2.63x)**. Confirms D-52 and D-61/D-62 brought the gains.
+- E3 (2026-11-07, VCL-4): 2 other prompts at 128 tokens, both models; every pager run at the 25% and 50% limits IDENTICAL to unmodified.
+- Full tables: `results/README.md`; charts: `results/charts/`.
 
 ---
 

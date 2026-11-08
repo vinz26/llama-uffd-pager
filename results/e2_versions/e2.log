@@ -1,0 +1,21 @@
+vclvm176-225.vcl.ncsu.edu
+6.8.0-54-generic
+Sat Nov  7 01:01:47 PM EST 2026
+13:03:02 workers_3_r1 exit=0 read_MB=76102 eval="1098.74 ms per token" output=IDENTICAL
+13:05:03 unmodified_r1 exit=0 read_MB=126721 eval="1814.40 ms per token" output=IDENTICAL
+13:07:45 first_r1 exit=0 read_MB=76288 eval="2446.96 ms per token" output=IDENTICAL
+13:08:56 direct_8mb_r1 exit=0 read_MB=76037 eval="1052.82 ms per token" output=IDENTICAL
+13:09:46 ahead_r1 exit=0 read_MB=76611 eval="746.07 ms per token" output=IDENTICAL
+13:10:28 ahead_r2 exit=0 read_MB=76479 eval="606.71 ms per token" output=IDENTICAL
+13:13:06 first_r2 exit=0 read_MB=76275 eval="2389.41 ms per token" output=IDENTICAL
+13:14:24 workers_3_r2 exit=0 read_MB=76001 eval="1164.20 ms per token" output=IDENTICAL
+13:15:37 direct_8mb_r2 exit=0 read_MB=76002 eval="1084.36 ms per token" output=IDENTICAL
+13:17:39 unmodified_r2 exit=0 read_MB=126736 eval="1822.83 ms per token" output=IDENTICAL
+13:19:44 unmodified_r3 exit=0 read_MB=126698 eval="1857.61 ms per token" output=IDENTICAL
+13:22:20 first_r3 exit=0 read_MB=76276 eval="2346.39 ms per token" output=IDENTICAL
+13:23:33 direct_8mb_r3 exit=0 read_MB=76002 eval="1088.59 ms per token" output=IDENTICAL
+13:24:23 ahead_r3 exit=0 read_MB=76446 eval="739.70 ms per token" output=IDENTICAL
+13:25:35 workers_3_r3 exit=0 read_MB=76003 eval="1072.81 ms per token" output=IDENTICAL
+copied to /mnt/ncsudrive/v/vbhujle/OS_project/results/e2_versions
+Sat Nov  7 01:25:36 PM EST 2026
+ALL DONE

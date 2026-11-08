@@ -14,13 +14,14 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - Loading ahead with tripwires (done): while compute works on a streamed layer, the workers load the next one; a page left out of each layer (a tripwire) tells the pager when compute reaches it. Under the same limit: 423 ms per token vs 1120 for unmodified llama.cpp (2.65x faster, mean of 3 runs, 3B model).
 - 100% budget (done): if the budget covers all the weights, every layer is pinned and nothing is streamed.
 - 8B model and experiment grid (done): 108 runs across 2 models, 4 memory limits plus no limit, and 3 systems (unmodified, swap, pager), all with identical output. **8B at the 50% limit: 1729 ms per token vs 4630 for unmodified llama.cpp (2.68x faster, mean of 3 runs), which meets the proposal's goal of at least 2x.**
-- Next: rerun the side-by-side version run (E2) and the longer correctness runs (E3), make the charts, and write the report. The deadline is November 10, 2026. Results so far: `results/README.md`.
+- Side-by-side version run and longer correctness runs (done): measured together on one machine, each idea's gain on 3B at the 50% limit, ending at 2.63x with loading ahead (E2). With two longer prompts at 128 tokens, the pager's output matches unmodified llama.cpp on both models (E3).
+- Next: the report, due November 10, 2026. Results: `results/README.md`; charts: `results/charts/`.
 
 ## Where things are
 - `HANDOFF.md`: current state, project setup and checks, how the pager works, how to run experiments, next tasks. **Start here.**
 - `PLAN.md`: current status, next steps, and the 4-day plan.
 - `NEXT_TASKS.md`: open problems and next tasks, in detail, with their status.
-- `scripts/`: `run_grid.sh` runs the experiment grid; `collect.py` turns it into a CSV and summary table.
+- `scripts/`: `run_grid.sh` runs the experiment grid; `collect.py` turns it into a CSV and summary table; `make_charts.py` makes the report charts.
 - `decisions.md`: every design decision, with the reasons, alternatives and trade-offs; open decisions at the end.
 - `flow.md`: how the code runs (entry and exit points, threads, call order).
 - `PROJECT_NOTES.md`, `RUNLOG.md`, `commands_history.txt`: history from milestones 1-2 (notes, every command we ran, the shell history).

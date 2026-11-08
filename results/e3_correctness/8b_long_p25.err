@@ -1,0 +1,55 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.004.891 I llama_completion: llama backend init
+0.00.004.905 I llama_completion: load the model and apply lora adapter, if any
+[pager] on: region 4692 MB, chunk 8192 KB, O_DIRECT reads, 3 workers
+[pager] layer map: 32 layers (117.0-132.5 MB each), NOT in file order, 2 split (34 pieces), 36 pages shared between neighbours; 4 other tensors, 692.8 MB
+[pager] budget 1173 MB: other tensors 692.8 MB, buffer 2 x 132.5 MB, pinned 1 of 32 layers (132.5 MB): 16
+[pager] loading ahead: on, with tripwires
+0.01.372.572 I cmn          init: llama threadpool init, n_threads = 4
+0.03.644.047 I 
+0.03.644.184 I system_info: n_threads = 4 (n_threads_batch = 4) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.03.644.190 I 
+0.03.644.544 I sampler seed: 4294967295
+0.03.644.561 I sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.03.644.573 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.03.644.576 I generate: n_ctx = 512, n_batch = 64, n_predict = 128, n_keep = 1
+0.03.644.576 I 
+4.19.238.902 I common_perf_print:    sampling time =      87.19 ms
+4.19.238.959 I common_perf_print:    samplers time =      28.65 ms /   278 tokens
+4.19.239.031 I common_perf_print:        load time =    2800.27 ms
+4.19.239.065 I common_perf_print: prompt eval time =   16397.29 ms /   150 tokens (  109.32 ms per token,     9.15 tokens per second)
+4.19.239.095 I common_perf_print:        eval time =  239095.98 ms /   127 runs   ( 1882.65 ms per token,     0.53 tokens per second)
+4.19.239.123 I common_perf_print:       total time =  255594.99 ms /   277 tokens
+4.19.239.152 I common_perf_print: unaccounted time =      14.53 ms /   0.0 %      (total - sampling - prompt eval - eval) / (total)
+4.19.239.179 I common_perf_print:    graphs reused =        126
+4.19.239.206 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+[pager] faults served: 15720, MB installed: 506449, layers evicted: 4060, joined a load in progress: 9156, MB loaded ahead: 505643, tripwire faults: 4629
+	Command being timed: "/home/vbhujle/llama.cpp/build/bin/llama-completion -m /home/vbhujle/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 128 -b 64 -p An operating system manages the memory of a computer on behalf of every running program. Each program sees its own private address space, and the kernel maps the pages of that space onto physical memory when they are first touched. When physical memory runs short, the kernel chooses pages to remove, writing changed pages to a swap device and simply dropping unchanged pages that can be read from a file again. Most kernels approximate the least recently used policy, which works well when recent use predicts future use. It works poorly when a program repeatedly reads a large region in order and the region is larger than memory, because the page removed is often the page needed soon. Describe one way a program could use its knowledge of its own access pattern to do better than this policy."
+	User time (seconds): 471.10
+	System time (seconds): 345.41
+	Percent of CPU this job got: 314%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:19.47
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1156240
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 90
+	Minor (reclaiming a frame) page faults: 81033
+	Voluntary context switches: 196127
+	Involuntary context switches: 176170
+	Swaps: 0
+	File system inputs: 1068207392
+	File system outputs: 352
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

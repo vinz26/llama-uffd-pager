@@ -1,0 +1,18 @@
+vclvm176-225.vcl.ncsu.edu
+6.8.0-54-generic
+Sat Nov  7 01:25:36 PM EST 2026
+13:25:59 3b_short_ref exit=0 bytes=709 eval="147.37 ms per token" output=IDENTICAL
+13:27:30 3b_short_p50 exit=0 bytes=709 eval="664.14 ms per token" output=IDENTICAL
+13:29:28 3b_short_p25 exit=0 bytes=709 eval="880.85 ms per token" output=IDENTICAL
+13:29:55 3b_long_ref exit=0 bytes=1403 eval="135.50 ms per token" output=IDENTICAL
+13:31:37 3b_long_p50 exit=0 bytes=1403 eval="705.13 ms per token" output=IDENTICAL
+13:33:41 3b_long_p25 exit=0 bytes=1403 eval="887.40 ms per token" output=IDENTICAL
+13:34:25 8b_short_ref exit=0 bytes=676 eval="277.67 ms per token" output=IDENTICAL
+13:37:38 8b_short_p50 exit=0 bytes=676 eval="1430.61 ms per token" output=IDENTICAL
+13:41:51 8b_short_p25 exit=0 bytes=676 eval="1936.04 ms per token" output=IDENTICAL
+13:42:46 8b_long_ref exit=0 bytes=1444 eval="282.51 ms per token" output=IDENTICAL
+13:46:12 8b_long_p50 exit=0 bytes=1444 eval="1451.52 ms per token" output=IDENTICAL
+13:50:32 8b_long_p25 exit=0 bytes=1444 eval="1882.65 ms per token" output=IDENTICAL
+copied to /mnt/ncsudrive/v/vbhujle/OS_project/results/e3_correctness
+Sat Nov  7 01:50:33 PM EST 2026
+ALL DONE

@@ -10,7 +10,7 @@ Each task says why it matters, what to do, where in the code, how to check it, a
 
 | # | Task | Why | Needs | Effort | Status |
 |---|---|---|---|---|---|
-| T1 | Prepare the 8B model | the success test is on 8B | - | half a day | Mostly done: run with identical output, non-weight memory 179 MB. No layer-map check or sha256 was saved |
+| T1 | Prepare the 8B model | the success test is on 8B | - | half a day | **Done**: identical output, non-weight memory 179 MB, layer map matches the separate checker, sha256 saved |
 | T2 | Load token_embd on demand for models with a separate output layer | otherwise 8B wastes about 280 MB of budget | T1 | 1 day | Not done: 8B passed 2x without it |
 | T3 | Fix the plan at a 100% budget | the 100% runs would still stream layers | - | 1 hour | **Done** (D-66) |
 | T4 | Fix ranges read twice (O-12) | wasted disk reads, worse with few workers | - | half a day | Cut: report as a known issue |
@@ -19,7 +19,7 @@ Each task says why it matters, what to do, where in the code, how to check it, a
 | T7 | Settings experiments A5 (buffer), A6 (placement), A7 (compute threads) | choose the settings for the grid | T3 | 1 day | Cut: kept the current defaults |
 | T8 | Grid script and result collector | about 180 runs need to be automatic and resumable | T5, T6 | 1-2 days | **Done** |
 | T9 | Run the full grid | the main results | T1-T8 | 1-2 days, mostly machine time | **Done**, smaller version: 3 systems, 108 runs, on one machine |
-| T10 | Analysis, charts, report | the deliverable | T9 | 1-2 weeks | Not started. E2 and E3 need rerunning first |
+| T10 | Analysis, charts, report | the deliverable | T9 | 1-2 weeks | E2, E3 and charts done; report not started |
 | P1-P6 | Open problems to look into if there's time | report material, possible extensions | - | - | Not done: future work in the report |
 
 The original timeline to mid-December no longer applies.

@@ -33,7 +33,21 @@ All five components from the proposal work on both models:
 
 The pager wins whenever memory is tight, and is slower when it isn't (100% and no limit, where timings are also noisy). Swap is slower than unmodified at every limit below 100%. Disk reads and details are in `results/README.md`.
 
-**How each idea contributed, from earlier experiments** (3B Q4_K_M, 1105 MB cgroup limit = 143 MB non-weight + 50% of the 1925 MB of weights, swap off, mean of 3 runs, generated text identical every time, on a different machine from the grid, so don't compare the two tables). E2 will measure this side by side:
+**What each idea gained: E2** (`results/e2_versions/`, 3B at the 50% limit, 1128 MB, 3 shuffled rounds in one session on one machine, generated text identical every time). It ran on a different machine from the grid, so compare within this table only:
+
+| | ms per token | vs unmodified |
+|---|---|---|
+| Unmodified llama.cpp | 1832 | 1.00x |
+| Pager, first version (page cache, 256 KB reads, 1 worker) | 2394 | 0.77x |
+| + O_DIRECT, 8 MB reads | 1075 | 1.70x |
+| + 3 worker threads | 1112 | 1.65x |
+| **+ loading ahead with tripwires** | **697** | **2.63x** |
+
+3 workers alone made no measurable difference here, as 1112 vs 1075 is within the noise. In A3, loading ahead did best with 3 workers. "First version" is the current code with features turned off, so it's close to the original, not exactly it.
+
+**Correctness: E3** (`results/e3_correctness/`): two other prompts at 128 tokens, one long enough to fill in several batches, on both models. All 8 pager runs at the 25% and 50% limits match unmodified llama.cpp byte for byte.
+
+**The same steps, from the earlier experiments** (3B Q4_K_M, 1105 MB cgroup limit = 143 MB non-weight + 50% of the 1925 MB of weights, swap off, mean of 3 runs, generated text identical every time, each step a separate experiment on VCL-2):
 
 | | ms per token | vs unmodified |
 |---|---|---|
@@ -45,7 +59,7 @@ The pager wins whenever memory is tight, and is slower when it isn't (100% and n
 
 The pager reads 40% less from disk than the kernel (76 GB vs 127 GB per run): the kernel re-reads the whole model every token, the pager only the streamed layers. Every experiment is listed in `results/README.md`.
 
-**What's left** (section 7): rerun E2 and E3, whose results we don't have, then make the charts and write the report.
+**What's left** (section 7): the report. All experiments are done, and the charts are in `results/charts/`.
 
 ## 2. Set up a machine for the project (about 15 minutes)
 
@@ -127,18 +141,17 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 - In perf 6.8, sort per thread with `--sort pid,...` (`tid` isn't a key, and `--tid` filters wrongly without it).
 - The VCL disk reads at 12-25 GB/s (probably host memory, `results/fio_vcl2`), much faster than an SSD. State this in the report.
 - A 16-token output isn't a byte prefix of the 64-token one: llama-completion adds `\n\n` at the end. Compare runs with the same `-n`.
-- **A VCL machine can disappear with everything in `/home`.** We lost `vclvm178-254` this way, along with any E2 and E3 results, because those scripts copy to the drive only when they finish. Have every script copy to the network drive after each run.
+- **A VCL machine can disappear with everything in `/home`.** We lost `vclvm178-254` this way, along with any E2 and E3 results, because those scripts then copied to the drive only when they finished. They were rerun on a new machine and now copy after every run. Do the same in any new script.
+- `tests/check_layer_map.py` needs `numpy` (`sudo apt-get install python3-numpy python3-yaml python3-tqdm`); without it the Python map comes out empty. `scripts/make_charts.py` needs `python3-matplotlib`.
 - 8B swap runs need more swap than VCL's 2 GB: `run_grid.sh` skips a run with less free swap than file size - budget + 200 MB (3719 MB for 8B at 25%). `NEXT_TASKS.md` T6 shows how to add a swap file. The swap setup used for the grid wasn't saved.
 
 ## 7. Open problems and next tasks
 
 **What to do next is at the top of `PLAN.md`.** `NEXT_TASKS.md` has each task's detail and current status. In short:
 
-1. **Commit the grid** (`results/grid/`), which isn't in git yet, with `grid.csv` from `scripts/collect.py`.
-2. **Set up the new machine and rerun E2 and E3:** the side-by-side version run and the longer correctness runs.
-3. **Charts and the report** (T10). The report must state the limits listed in `PLAN.md`.
-4. **Cut for the deadline** (D-68): the hints baseline (T5), the fix for ranges read twice (T4, O-12), and the settings experiments (T7). `token_embd` on demand (T2) wasn't needed for the goal.
-5. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, a known race, robustness, huge pages.
+1. **The report** (T10), due November 10. The numbers are in `results/README.md` and the figures in `results/charts/` (`python3 scripts/make_charts.py` remakes them). The report must state the limits listed in `PLAN.md`.
+2. **Cut for the deadline** (D-68): the hints baseline (T5), the fix for ranges read twice (T4, O-12), and the settings experiments (T7). `token_embd` on demand (T2) wasn't needed for the goal.
+3. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, a known race, robustness, huge pages.
 
 ## 8. Where things are
 
@@ -151,6 +164,7 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 | `pager/llama-pager.h` | the pager |
 | `pager/apply_pager_patch.py` | hooks it into llama.cpp's `llama-mmap.cpp` |
 | `scripts/run_grid.sh`, `scripts/collect.py` | run the experiment grid and summarize it |
+| `scripts/make_charts.py` | makes the report charts in `results/charts/` |
 | `setup.sh` | sets up a fresh VCL machine |
 | `tests/pager_test.c` | standalone userfaultfd test (milestone 1) |
 | `tests/check_layer_map.py` | independent check of the layer map |
