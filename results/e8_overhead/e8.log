@@ -1,0 +1,39 @@
+vclvm176-225.vcl.ncsu.edu
+6.8.0-54-generic
+Sun Nov  8 01:31:52 AM EST 2026
+always [madvise] never
+01:32:23 8b_pager_r1 exit=0 read_MB=4486 eval="550.08 ms per token" output=IDENTICAL peak_KB=4742344
+01:32:57 3b_anon_r1 exit=0 read_MB=1944 eval="415.75 ms per token" output=IDENTICAL peak_KB=2104920
+01:33:14 8b_normal_r1 exit=0 read_MB=4711 eval="242.14 ms per token" output=IDENTICAL peak_KB=4946636
+01:33:24 3b_normal_r1 exit=0 read_MB=1943 eval="111.93 ms per token" output=IDENTICAL peak_KB=2104956
+01:33:57 8b_anon_r1 exit=0 read_MB=4724 eval="454.68 ms per token" output=IDENTICAL peak_KB=4946408
+01:34:10 3b_pager_r1 exit=0 read_MB=1951 eval="136.22 ms per token" output=IDENTICAL peak_KB=2133780
+01:34:31 3b_normal_r2 exit=0 read_MB=1943 eval="286.95 ms per token" output=IDENTICAL peak_KB=2104796
+01:35:19 8b_pager_r2 exit=0 read_MB=4488 eval="935.78 ms per token" output=IDENTICAL peak_KB=4742424
+01:35:35 8b_normal_r2 exit=0 read_MB=4710 eval="245.13 ms per token" output=IDENTICAL peak_KB=4946628
+01:36:02 8b_anon_r2 exit=0 read_MB=4721 eval="348.39 ms per token" output=IDENTICAL peak_KB=4946788
+01:36:15 3b_pager_r2 exit=0 read_MB=1951 eval="139.57 ms per token" output=IDENTICAL peak_KB=2133840
+01:36:26 3b_anon_r2 exit=0 read_MB=1943 eval="108.99 ms per token" output=IDENTICAL peak_KB=2104536
+01:36:53 8b_normal_r3 exit=0 read_MB=4710 eval="493.03 ms per token" output=IDENTICAL peak_KB=4946712
+01:37:22 3b_anon_r3 exit=0 read_MB=1944 eval="326.58 ms per token" output=IDENTICAL peak_KB=2104888
+01:37:33 3b_normal_r3 exit=0 read_MB=1943 eval="110.80 ms per token" output=IDENTICAL peak_KB=2104784
+01:37:54 8b_pager_r3 exit=0 read_MB=4487 eval="336.29 ms per token" output=IDENTICAL peak_KB=4742468
+01:38:15 8b_anon_r3 exit=0 read_MB=4715 eval="244.27 ms per token" output=IDENTICAL peak_KB=4946648
+01:38:27 3b_pager_r3 exit=0 read_MB=2056 eval="121.73 ms per token" output=IDENTICAL peak_KB=2133996
+01:38:37 3b_normal_r4 exit=0 read_MB=1943 eval="111.57 ms per token" output=IDENTICAL peak_KB=2104864
+01:38:55 8b_pager_r4 exit=0 read_MB=4487 eval="255.35 ms per token" output=IDENTICAL peak_KB=4742348
+01:39:29 8b_anon_r4 exit=0 read_MB=4714 eval="583.70 ms per token" output=IDENTICAL peak_KB=4946736
+01:39:41 3b_anon_r4 exit=0 read_MB=1943 eval="107.91 ms per token" output=IDENTICAL peak_KB=2104792
+01:40:03 8b_normal_r4 exit=0 read_MB=4711 eval="382.04 ms per token" output=IDENTICAL peak_KB=4946968
+01:40:24 3b_pager_r4 exit=0 read_MB=1950 eval="247.77 ms per token" output=IDENTICAL peak_KB=2134172
+01:40:48 8b_anon_r5 exit=0 read_MB=4740 eval="314.18 ms per token" output=IDENTICAL peak_KB=4946408
+01:41:11 8b_normal_r5 exit=0 read_MB=4712 eval="304.03 ms per token" output=IDENTICAL peak_KB=4946760
+01:41:22 3b_normal_r5 exit=0 read_MB=1943 eval="109.75 ms per token" output=IDENTICAL peak_KB=2104812
+01:41:36 3b_anon_r5 exit=0 read_MB=1944 eval="124.88 ms per token" output=IDENTICAL peak_KB=2104760
+01:41:53 8b_pager_r5 exit=0 read_MB=4486 eval="244.42 ms per token" output=IDENTICAL peak_KB=4742356
+01:42:05 3b_pager_r5 exit=0 read_MB=1951 eval="149.38 ms per token" output=IDENTICAL peak_KB=2133888
+01:42:51 perf_3b_normal eval="185.50 ms per token" output=IDENTICAL | stat eval="134.52 ms per token" output=IDENTICAL
+01:43:39 perf_3b_anon eval="256.23 ms per token" output=IDENTICAL | stat eval="284.03 ms per token" output=IDENTICAL
+01:44:03 perf_3b_pager eval="111.61 ms per token" output=IDENTICAL | stat eval="112.36 ms per token" output=IDENTICAL
+Sun Nov  8 01:44:04 AM EST 2026
+ALL DONE

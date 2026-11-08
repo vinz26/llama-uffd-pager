@@ -44,6 +44,8 @@ Every experiment run so far, in order, with where its files are. Use this as the
 | 21 | 11-07 | VCL-4 | **E4:** the success test with 5 runs: 8B at the 50% limit (2525 MB), unmodified vs pager, 5 rounds in alternating order | `grid/llama-pager.h` | IDENTICAL, all exit 0; means: normal 3771 ± 135, pager 1473 ± 115 (**2.56x**); every round 2.28x-2.80x, slowest pager vs fastest normal 2.24x; 203 vs 129 GB read; peak memory 2.46 / 2.09 GiB | `e4_8b_5runs/` |
 | 22 | 11-07 | VCL-4 | **E5:** slower disk: 3B at the 50% limit (1128 MB), unmodified vs pager, disk reads capped at none / 2000 / 500 MB/s, 3 shuffled rounds | `grid/llama-pager.h` (note E) | IDENTICAL, all exit 0; speedup 2.29x / 2.27x / **1.63x**. At 500 MB/s both sit at the cap, and the speedup equals the read ratio (124 vs 76 GB). Table below | `e5_slow_disk/` |
 | 23 | 11-07 to 11-08 | VCL-4 | **E6:** E5 on 8B: 8B at the 50% limit (2525 MB), unmodified vs pager, reads capped at none / 1000 / 500 MB/s, 3 shuffled rounds | `grid/llama-pager.h` (note E) | IDENTICAL, all exit 0; speedup 2.60x / 1.62x / **1.42x**, again equal to the read ratio at 500 MB/s. Under a cap the pager reads more: 128 / 134 / 141 GB. Table below | `e6_8b_slow_disk/` |
+| 24 | 11-08 | VCL-4 | **E7:** 5 runs at the other limits: 8B at 25% (1352 MB) and 75% (3698 MB), 3B at 50% (1128 MB), unmodified vs pager, 5 rounds in alternating order | `grid/llama-pager.h` | IDENTICAL, all exit 0; means: **8B 25%: 4022 vs 2026 (1.99x)**, rounds 1.79x-2.09x; 8B 75%: 3231 vs 1090 (2.96x); 3B 50%: 1967 vs 792 (2.48x). Table below | `e7_5runs/` |
+| 25 | 11-08 | VCL-4 | **E8:** no limit: unmodified vs unmodified with `--load-mode none` ("anon") vs pager, both models, 5 shuffled rounds, then perf record and perf stat on 3B | `grid/llama-pager.h` | IDENTICAL, all exit 0; very noisy (3B unmodified 110-287 ms). Best runs: 3B 110 / 108 / 122, 8B 242 / 244 / 244. Slow runs spend 35-41% of CPU spinning in OpenMP. Table below | `e8_overhead/` |
 
 E2 and E3 were first run on VCL-3, but those results were lost with the machine, because the scripts then copied to the drive only at the end. They now copy after every run.
 
@@ -80,6 +82,37 @@ E2 and E3 were first run on VCL-3, but those results were lost with the machine,
 - **Under a cap the 8B pager reads more:** 128 GB with no cap, 134 at 1000 MB/s, 141 at 500 MB/s, the same in every round. That's about 10% extra on the slowest disk, which costs it part of its lead. 3B barely shows this (76 → 78 GB). Our guess, not checked: on a slow disk, layers loaded ahead are evicted and read again before they're used. Without it, the 500 MB/s result would be near 202.6 / 128.5 = 1.58x.
 - **For the report:** on a slower disk the pager is still faster and its output is still identical, but its advantage shrinks to the read ratio. This replaces the earlier guess that a real SSD would make the advantage larger.
 
+## 5 runs at the other limits (experiment 24, E7)
+
+Mean ± sd of 5 runs, ms per token, all IDENTICAL. Grid values (VCL-3, 3 runs) for comparison.
+
+| Model, limit | Unmodified | Pager | Pager vs unmodified | Each round | Slowest pager vs fastest unmodified | GB read: unmodified / pager | Grid |
+|---|---|---|---|---|---|---|---|
+| 8B, 25% | 4022 ± 110 | 2026 ± 127 | **1.99x** | 2.07, 1.99, 2.00, 2.09, 1.79 | 1.72x | 202.7 / 178.9 | 1.91x |
+| 8B, 50% (E4) | 3771 ± 135 | 1473 ± 115 | 2.56x | 2.28 to 2.80 | 2.24x | 202.6 / 129.0 | 2.68x |
+| 8B, 75% | 3231 ± 400 | 1090 ± 117 | 2.96x | 2.31, 3.25, 2.91, 3.36, 3.10 | 2.31x | 145.5 / 70.4 | 2.97x |
+| 3B, 50% | 1967 ± 105 | 792 ± 87 | 2.48x | 2.74, 2.25, 2.46, 2.40, 2.63 | 2.08x | 123.7 / 74.7 | 2.48x |
+
+- **8B at 25% is right at 2x** (1.99x), up from 1.91x in the grid; one round of five was below (1.79x). Report it as "about 2x", not as above it.
+- **The other two match the grid:** 2.96x vs 2.97x, and 2.48x vs 2.48x, on a different machine.
+- **Unmodified 8B at 75% varies a lot** (2830-3725 ms), and so does how much it reads (132-167 GB). The pager reads 70.4 GB every time.
+- **Peak memory** stayed under each limit: largest pager peaks 1037 / 3399 / 1049 MiB for limits of 1352 / 3698 / 1128 MB.
+
+## No-limit overhead (experiment 25, E8)
+
+No memory limit, 5 shuffled rounds, ms per token, all IDENTICAL. "anon" is unmodified llama.cpp with `--load-mode none`: weights read into ordinary anonymous memory, as with the pager, but with no faults to handle.
+
+| Model | Unmodified: best / median | anon: best / median | Pager: best / median | All 5 runs, unmodified |
+|---|---|---|---|---|
+| 3B | 110 / 112 | 108 / 125 | 122 / 140 | 110, 111, 112, 112, 287 |
+| 8B | 242 / 304 | 244 / 348 | 244 / 336 | 242, 245, 304, 382, 493 |
+
+- **The runs are too noisy for a mean.** Every system has runs 2-4x slower than its best: 3B anon went from 108 to 416 ms.
+- **Best against best,** the pager costs about 11% on 3B (122 vs 110) and nothing on 8B (244 vs 242). Anonymous memory alone costs nothing (108, 244).
+- **The noise is OpenMP threads waiting for each other.** In the perf profiles (3B, `perf_3b_*.top.txt`), the slow runs (unmodified 186 ms, anon 256 ms) spent 35% and 41% of samples spinning in `libgomp`. The fast one (pager 112 ms) spent 4%, and 82% in the matrix kernels. llama.cpp runs 4 compute threads on 4 vCPUs, so when another thread or the host takes a CPU, the other 3 spin until it's back.
+- **perf stat:** the VM doesn't expose TLB or cache-miss counters (`not supported`). Page faults: unmodified 38.6 K, anon 530 K, pager 46.1 K.
+- **For the report:** the grid's 0.84x with no limit is mostly this noise. The pager's real cost with no limit is up to about 10% on 3B and too small to measure on 8B. Results with no limit and at 100% should be read as noisy.
+
 ## The grid (experiment 17)
 
 Mean of the runs that finished with identical output, which was all of them. Times are ms per token, and reads are MB per run. "Pinned" is the number of layers the pager keeps in memory.
@@ -112,9 +145,10 @@ Mean of the runs that finished with identical output, which was all of them. Tim
 - Time per token: llama.cpp's `eval time` line (63 runs after the first token; warmup and prompt are separate).
 
 ## Caveats to state in the report
-- **One run per setting** up to experiment 10, **3 rounds** for A1 and A2, **3 or 6 rounds** in the grid, **5 rounds** only for the success test (E4); one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token; A2's 1-worker runs varied 757-896).
+- **One run per setting** up to experiment 10, **3 rounds** for A1 and A2, **3 or 6 rounds** in the grid, **5 rounds** for 8B at 25%, 50% and 75% and 3B at 50% (E4, E7), on VCL-4; one prompt ("Hello"), 64 tokens. The proposal asks for 5 runs each; the timing noise is visible (no-limit pager runs varied 63-90 ms per token; A2's 1-worker runs varied 757-896).
 - **The hints baseline wasn't built** (D-68), so the grid compares 3 systems, not the 4 in the proposal.
-- **The pager is slower when memory isn't tight:** 0.73x to 0.90x at 100% and no limit. **8B at the 25% limit reached 1.91x**, below 2x, though the success test is at 50%.
+- **The pager is slower when memory isn't tight:** 0.73x to 0.90x at 100% and no limit in the grid. E8 shows most of that is run-to-run noise from OpenMP threads waiting on each other; best against best, the cost is about 11% on 3B and none on 8B.
+- **8B at the 25% limit is about 2x, not clearly above it:** 1.91x in the grid, 1.99x over 5 runs in E7, with one round at 1.79x. The success test is at 50%.
 - **The VCL disk is very fast** (12-25 GB/s, experiment 13, probably the host's memory), so these results show CPU and waiting costs, not SSD speed. E5 tested a slower disk by capping reads: at 500 MB/s both systems are limited by the disk, and the pager's lead falls from 2.29x to 1.63x on 3B (E5), and from 2.60x to 1.42x on 8B (E6), the ratio of bytes read. On a real SSD, expect the speedup to come close to the read ratio rather than grow.
 - **Swap** was measured on the VM's virtual disk; the swap setup used wasn't saved. Say so when reporting the swap numbers.
 - **Virtual machines**, not the bare-metal Linux with an NVMe SSD the proposal planned; the VCL disk is virtual and may be cached by the host.

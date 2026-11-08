@@ -1,0 +1,35 @@
+vclvm176-225.vcl.ncsu.edu
+6.8.0-54-generic
+Sun Nov  8 12:34:22 AM EST 2026
+00:37:41 8b_25_normal_r1 exit=0 seconds=198 read_MB=207513 eval="4135.40 ms per token" output=IDENTICAL peak_KB=1382832
+00:39:16 8b_25_pager_r1 exit=0 seconds=95 read_MB=183025 eval="1994.83 ms per token" output=IDENTICAL peak_KB=1061304
+00:41:33 8b_75_normal_r1 exit=0 seconds=137 read_MB=135554 eval="2829.58 ms per token" output=IDENTICAL peak_KB=3775336
+00:42:33 8b_75_pager_r1 exit=0 seconds=59 read_MB=72093 eval="1223.40 ms per token" output=IDENTICAL peak_KB=3480768
+00:44:36 3b_50_normal_r1 exit=0 seconds=122 read_MB=126739 eval="1830.57 ms per token" output=IDENTICAL peak_KB=1154676
+00:45:23 3b_50_pager_r1 exit=0 seconds=46 read_MB=76562 eval="666.99 ms per token" output=IDENTICAL peak_KB=1074412
+00:46:54 8b_25_pager_r2 exit=0 seconds=91 read_MB=183579 eval="1946.74 ms per token" output=IDENTICAL peak_KB=1061484
+00:50:01 8b_25_normal_r2 exit=0 seconds=187 read_MB=207524 eval="3871.36 ms per token" output=IDENTICAL peak_KB=1383000
+00:51:01 8b_75_pager_r2 exit=0 seconds=59 read_MB=72039 eval="1146.58 ms per token" output=IDENTICAL peak_KB=3481024
+00:53:56 8b_75_normal_r2 exit=0 seconds=175 read_MB=170603 eval="3724.51 ms per token" output=IDENTICAL peak_KB=3775212
+00:54:59 3b_50_pager_r2 exit=0 seconds=61 read_MB=76434 eval="879.00 ms per token" output=IDENTICAL peak_KB=1074416
+00:57:11 3b_50_normal_r2 exit=0 seconds=132 read_MB=126682 eval="1978.61 ms per token" output=IDENTICAL peak_KB=1154772
+01:00:26 8b_25_normal_r3 exit=0 seconds=195 read_MB=207510 eval="3952.81 ms per token" output=IDENTICAL peak_KB=1382764
+01:01:59 8b_25_pager_r3 exit=0 seconds=92 read_MB=183833 eval="1972.23 ms per token" output=IDENTICAL peak_KB=1061288
+01:04:19 8b_75_normal_r3 exit=0 seconds=140 read_MB=135411 eval="2872.94 ms per token" output=IDENTICAL peak_KB=3775208
+01:05:10 8b_75_pager_r3 exit=0 seconds=50 read_MB=72048 eval="988.49 ms per token" output=IDENTICAL peak_KB=3480920
+01:07:17 3b_50_normal_r3 exit=0 seconds=127 read_MB=126723 eval="1894.91 ms per token" output=IDENTICAL peak_KB=1154776
+01:08:10 3b_50_pager_r3 exit=0 seconds=52 read_MB=76510 eval="769.17 ms per token" output=IDENTICAL peak_KB=1074272
+01:09:43 8b_25_pager_r4 exit=0 seconds=93 read_MB=183521 eval="1964.94 ms per token" output=IDENTICAL peak_KB=1061340
+01:13:00 8b_25_normal_r4 exit=0 seconds=196 read_MB=207526 eval="4112.06 ms per token" output=IDENTICAL peak_KB=1382812
+01:13:52 8b_75_pager_r4 exit=0 seconds=51 read_MB=72024 eval="947.02 ms per token" output=IDENTICAL peak_KB=3480908
+01:16:26 8b_75_normal_r4 exit=0 seconds=154 read_MB=148125 eval="3177.82 ms per token" output=IDENTICAL peak_KB=3775296
+01:17:26 3b_50_pager_r4 exit=0 seconds=59 read_MB=76475 eval="869.35 ms per token" output=IDENTICAL peak_KB=1074400
+01:19:46 3b_50_normal_r4 exit=0 seconds=140 read_MB=126659 eval="2088.29 ms per token" output=IDENTICAL peak_KB=1154520
+01:23:03 8b_25_normal_r5 exit=0 seconds=196 read_MB=207524 eval="4039.43 ms per token" output=IDENTICAL peak_KB=1383132
+01:24:48 8b_25_pager_r5 exit=0 seconds=105 read_MB=181849 eval="2251.11 ms per token" output=IDENTICAL peak_KB=1061416
+01:27:43 8b_75_normal_r5 exit=0 seconds=174 read_MB=155293 eval="3552.62 ms per token" output=IDENTICAL peak_KB=3775160
+01:28:42 8b_75_pager_r5 exit=0 seconds=58 read_MB=72091 eval="1145.06 ms per token" output=IDENTICAL peak_KB=3480828
+01:30:59 3b_50_normal_r5 exit=0 seconds=137 read_MB=126646 eval="2041.89 ms per token" output=IDENTICAL peak_KB=1154776
+01:31:52 3b_50_pager_r5 exit=0 seconds=53 read_MB=76505 eval="776.39 ms per token" output=IDENTICAL peak_KB=1074284
+Sun Nov  8 01:31:52 AM EST 2026
+ALL DONE

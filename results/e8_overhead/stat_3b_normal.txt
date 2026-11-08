@@ -1,0 +1,18 @@
+# started on Sun Nov  8 01:42:39 2026
+
+
+ Performance counter stats for '/home/vbhujle/llama.cpp/build/bin/llama-completion -m /home/vbhujle/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p Hello':
+
+         35,845.78 msec task-clock                       #    3.198 CPUs utilized             
+            38,562      page-faults                      #    1.076 K/sec                     
+   <not supported>      dTLB-load-misses                                                      
+   <not supported>      dTLB-loads                                                            
+   <not supported>      iTLB-load-misses                                                      
+   <not supported>      cache-misses                                                          
+
+      11.210139623 seconds time elapsed
+
+      34.405575000 seconds user
+       1.428690000 seconds sys
+
+

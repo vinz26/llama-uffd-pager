@@ -53,6 +53,10 @@ The pager wins whenever memory is tight, and is slower when it isn't (100% and n
 
 **Slower disk on 8B: E6** (`results/e6_8b_slow_disk/`, 8B at the 50% limit, same method, 3 rounds, all identical): 2.60x with no cap, 1.62x at 1000 MB/s, **1.42x at 500 MB/s**, again the read ratio. Under a cap the pager reads more, 128 GB with no cap against 141 GB at 500 MB/s. This is probably layers loaded ahead being evicted and read again. It wasn't fixed.
 
+**5 runs at the other limits: E7** (`results/e7_5runs/`, 5 rounds, all identical): 8B at 25%: **1.99x** (one round of five at 1.79x), so "about 2x"; 8B at 75%: 2.96x; 3B at 50%: 2.48x. The last two match the grid.
+
+**No-limit overhead: E8** (`results/e8_overhead/`, no limit, 5 rounds, all identical): the runs are very noisy, with each system sometimes 2-4x slower than its best. Best runs: 3B unmodified 110, anonymous memory (`--load-mode none`) 108, pager 122 ms; 8B 242 / 244 / 244 ms. perf shows the slow runs spending 35-41% of their time with OpenMP threads spinning, waiting for a thread that lost its CPU (4 threads on 4 vCPUs). The grid's 0.84x is mostly this noise. The pager's own cost is about 11% on 3B and too small to see on 8B.
+
 **The same steps, from the earlier experiments** (3B Q4_K_M, 1105 MB cgroup limit = 143 MB non-weight + 50% of the 1925 MB of weights, swap off, mean of 3 runs, generated text identical every time, each step a separate experiment on VCL-2):
 
 | | ms per token | vs unmodified |

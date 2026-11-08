@@ -20,8 +20,8 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 | E4, success test with 5 runs | **Done**: 8B at the 50% limit, 5 rounds, all identical: normal 3771, pager 1473 ms per token (2.56x), every round above 2x |
 | E5, slower disk | **Done**: 3B at the 50% limit with disk reads capped: 2.29x with no cap, 1.63x at 500 MB/s, where the speedup equals the read ratio |
 | E6, slower disk on 8B | **Done**: 8B at the 50% limit: 2.60x with no cap, 1.42x at 500 MB/s (again the read ratio). Under a cap the pager reads about 10% more |
-| E7, 5 runs at other limits | Running: 8B at 25% and 75%, 3B at 50% |
-| E8, no-limit overhead | Queued: unmodified vs anonymous memory vs pager, plus perf profiles |
+| E7, 5 runs at other limits | **Done**: 8B at 25%: 1.99x (about 2x); 8B at 75%: 2.96x; 3B at 50%: 2.48x. All identical |
+| E8, no-limit overhead | **Done**: no-limit runs are too noisy for means (OpenMP threads waiting on each other). Best runs: the pager costs about 11% on 3B, nothing measurable on 8B |
 | Charts | **Done**: `results/charts/`, made by `scripts/make_charts.py` |
 | Report | Not started |
 
@@ -37,8 +37,9 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 - Correctness testing is narrower than the proposal promised: the grid used one prompt, and E3 added 2 prompts for the pager at the 25% and 50% limits.
 - The huge-page idea wasn't tried.
 - Each grid setting has 3 runs, or 6 for some, not the 5 the proposal asks for. Only the success test (E4) has 5 runs.
-- The pager is slower when memory isn't tight: 0.73x to 0.90x at 100% and no limit.
-- 8B at the 25% limit reached 1.91x, below 2x.
+- The pager is slower when memory isn't tight: 0.73x to 0.90x at 100% and no limit in the grid. E8 shows this is mostly noise; best against best, it costs about 11% on 3B and nothing measurable on 8B.
+- 8B at the 25% limit is about 2x, not clearly above: 1.91x in the grid, 1.99x over 5 runs in E7.
+- On a slower disk the lead shrinks to the read ratio (E5, E6): 1.63x on 3B and 1.42x on 8B at 500 MB/s. Under a cap the 8B pager reads about 10% more.
 - E2 to E5 ran on a different machine from the grid. E5 ran as system units (needed for the disk cap), so compare its runs only with each other.
 - E2's "first pager" is the current code with features turned off, not the original code.
 

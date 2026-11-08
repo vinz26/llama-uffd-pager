@@ -600,6 +600,8 @@ Template:
 - E4 (2026-11-07, VCL-4), the success test with the proposal's 5 runs: **8B at 50%: normal 3771 ± 135, pager 1473 ± 115 ms per token (2.56x)**, all IDENTICAL. Every round is above 2x (2.28x-2.80x), and so is the slowest pager run against the fastest normal run (2.24x).
 - E5 (2026-11-07, VCL-4, 3B at 50%, disk reads capped with the cgroup io controller, 3 rounds, all IDENTICAL): 2.29x with no cap, 2.27x at 2000 MB/s (never reached), **1.63x at 500 MB/s**. There both systems read at the cap, so the speedup equals the read ratio. A slower disk shrinks the pager's lead to its read saving; it doesn't grow it, as had been guessed.
 - E6 (2026-11-08, VCL-4, the same on 8B at 50%, all IDENTICAL): 2.60x with no cap, 1.62x at 1000 MB/s, **1.42x at 500 MB/s**, again equal to the read ratio. Under a cap the pager reads more (128 → 134 → 141 GB), probably layers loaded ahead being evicted and read again; not fixed (no code changes before the deadline).
+- E7 (2026-11-08, VCL-4, 5 rounds, all IDENTICAL): 8B at 25%: 4022 vs 2026 ms per token (**1.99x**, one round at 1.79x); 8B at 75%: 2.96x; 3B at 50%: 2.48x. The last two match the grid exactly.
+- E8 (2026-11-08, VCL-4, no limit, 5 rounds, all IDENTICAL): too noisy for means; every system has runs 2-4x slower than its best. Best runs: 3B unmodified 110, anon (`--load-mode none`) 108, pager 122; 8B 242 / 244 / 244. perf shows slow runs spending 35-41% of samples spinning in OpenMP (4 threads on 4 vCPUs), the fast one 4%. So the grid's 0.84x with no limit is mostly noise; the pager's own cost is up to about 11% on 3B and too small to see on 8B.
 - Full tables: `results/README.md`; charts: `results/charts/`.
 
 ---
