@@ -173,4 +173,4 @@ On bare metal, or with hugetlbfs, the answer might differ. We didn't test either
 - **Correctness:** 6 prompts in total ("Hello", 2 in E3 and 3 in E10). Strong evidence, but not proof for every input.
 - **The grid used `-t 4` for every system,** which understates the pager (section 8).
 - **Machines:** several VCL machines were used over the project. Compare numbers only within one experiment.
-- **Known inefficiencies left in:** some ranges are read twice, and 8B's token-embedding table takes about 280 MB of the budget. Fixing either should make the pager faster, not slower.
+- **Known inefficiencies left in:** some ranges are read twice (about 2% extra disk reads at the default 3 workers; 24% with 1 worker, measured on 3B in A3), and 8B's token-embedding table takes about 280 MB of the budget. Fixing either should make the pager faster, not slower.

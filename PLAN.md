@@ -63,7 +63,7 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 | Hints baseline (T5) | **Cut** | 2-3 days of work with open design gaps. The report must say it wasn't built |
 | Ranges read twice (T4) | **Cut** | Wastes only 1.4 GB of 77 GB with 3 workers. Report it as a known issue |
 | Settings experiments (T7) | **Cut** | Keep the current defaults (2-layer buffer, spread placement, `-t 4`) |
-| Extras (P1-P6) | **Cut** | Mention them as future work. Tell the professor the huge-page idea wasn't tried |
+| Extras (P1-P6) | **Cut**, except P6 | Mention P1-P5 as future work. P6 (huge pages) was done afterwards and gave no gain (D-69) |
 
 ### The smaller grid
 

@@ -587,7 +587,7 @@ Template:
 ### D-68: Cut the scope for the November 10 deadline
 - Decision: keep the 8B model, the 100% fix, the swap baseline, the grid script, and the side-by-side and correctness runs. Cut the hints baseline (T5), the fix for ranges read twice (T4, O-12), the settings experiments (T7, so the defaults stay), and the extras (P1-P6). Do `token_embd` on demand (T2) only if 8B came in near or below 2x; it came in at 2.48x and then 2.68x, so T2 wasn't done. Use 3 runs per setting, not 5.
 - Why: the deadline left about 4 days. See `PLAN.md`.
-- Trade-offs: the proposal promised the hints baseline, 5 runs per setting and wider correctness testing. The report must say so, and must say the huge-page idea wasn't tried.
+- Trade-offs: the proposal promised the hints baseline, 5 runs per setting and wider correctness testing. The report must say so. (Update: the huge-page idea was tried afterwards, with no gain: D-69.)
 - Source: notes
 
 ### D-69: Huge pages for memory that is never dropped, with MADV_COLLAPSE (experiment P6, resolves D-04)

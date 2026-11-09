@@ -20,7 +20,7 @@ Each task says why it matters, what to do, where in the code, how to check it, a
 | T8 | Grid script and result collector | about 180 runs need to be automatic and resumable | T5, T6 | 1-2 days | **Done** |
 | T9 | Run the full grid | the main results | T1-T8 | 1-2 days, mostly machine time | **Done**, smaller version: 3 systems, 108 runs, on one machine |
 | T10 | Analysis, charts, report | the deliverable | T9 | 1-2 weeks | E2, E3 and charts done; report not started |
-| P1-P6 | Open problems to look into if there's time | report material, possible extensions | - | - | Not done: future work in the report |
+| P1-P6 | Open problems to look into if there's time | report material, possible extensions | - | - | P6 (huge pages) **done**, no gain (D-69); P1-P5 not done: future work in the report |
 
 The original timeline to mid-December no longer applies.
 
