@@ -23,14 +23,18 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 | E7, 5 runs at other limits | **Done**: 8B at 25%: 1.99x (about 2x); 8B at 75%: 2.96x; 3B at 50%: 2.48x. All identical |
 | E8, no-limit overhead | **Done**: no-limit runs are too noisy for means (OpenMP threads waiting on each other). Best runs: the pager costs about 11% on 3B, nothing measurable on 8B |
 | P6, huge pages (the professor's idea) | **Done**: `LLAMA_PAGER_HUGE=1` merges memory that is never dropped into 2 MB pages with `MADV_COLLAPSE`. Works, output identical, but no gain on this VM |
-| Compute threads (found in P6c) | With `-t 3` the pager does better at 50%: 8B 1264 vs 1473 ms with `-t 4`. Worth one confirming run in a single session |
+| Compute threads (found in P6c) | With `-t 3` the pager does better at 50%: 8B 1264 vs 1473 ms with `-t 4`. Confirmed in one session by E9 and E11 |
 | Charts | **Done**: `results/charts/`, made by `scripts/make_charts.py` |
+| E9, headline in one session | **Done**: both models at 50%, each system at `-t 3` and `-t 4`, all 32 runs identical. Best vs best: **8B 3.15x, 3B 3.26x**; same threads (`-t 4`): 2.68x and 2.75x. `results/e9_headline/` |
+| E10, correctness on new prompts | **Done**: 12 pager runs (2 models x 3 prompts x 2 limits), all identical to unmodified. `results/e10_prompts/` |
+| E11, thread counts at the other limits | **Done**: 8B, 5 rounds, 30 runs identical. 25%: 2.21x best vs best (2.15x even slowest vs fastest); 75%: 4.10x. `results/e11_threads/` |
+| Results summary | **Done**: `results.md`, the findings in plain language with limits (section 11) |
 | Report | Not started |
 
 **We lost access to the machine the grid ran on (`vclvm178-254`).** Its `/home` is gone, but everything on the network drive survived, including the grid. E2 and E3 were rerun on a new machine (`vclvm176-225`). Its unmodified output for both models, and its 3B pager output, match the old machine's byte for byte.
 
 **All experiments are done. Next steps:**
-1. Write the report, using `results/README.md` for the numbers and `results/charts/` for the figures.
+1. Write the report, using `results.md` for the findings, `results/README.md` for the numbers and `results/charts/` for the figures.
 2. Final read, then submit by November 10.
 
 **The report must say:**
@@ -41,7 +45,7 @@ Written 2026-11-06, from all 8 Markdown files, the pager code, the git history a
 - Every main result uses `-t 4` on 4 vCPUs; with `-t 3` the pager does better (P6c), so the `-t 4` speedups understate it.
 - Each grid setting has 3 runs, or 6 for some, not the 5 the proposal asks for. Only the success test (E4) has 5 runs.
 - The pager is slower when memory isn't tight: 0.73x to 0.90x at 100% and no limit in the grid. E8 shows this is mostly noise; best against best, it costs about 11% on 3B and nothing measurable on 8B.
-- 8B at the 25% limit is about 2x, not clearly above: 1.91x in the grid, 1.99x over 5 runs in E7.
+- 8B at the 25% limit is about 2x at the grid's settings (1.91x in the grid, 1.99x over 5 runs in E7), and clearly above 2x with each system at its best thread count (2.21x, E11).
 - On a slower disk the lead shrinks to the read ratio (E5, E6): 1.63x on 3B and 1.42x on 8B at 500 MB/s. Under a cap the 8B pager reads about 10% more.
 - E2 to E5 ran on a different machine from the grid. E5 ran as system units (needed for the disk cap), so compare its runs only with each other.
 - E2's "first pager" is the current code with features turned off, not the original code.

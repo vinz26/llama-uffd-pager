@@ -164,9 +164,9 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 
 **What to do next is at the top of `PLAN.md`.** `NEXT_TASKS.md` has each task's detail and current status. In short:
 
-1. **The report** (T10), due November 10. The numbers are in `results/README.md` and the figures in `results/charts/` (`python3 scripts/make_charts.py` remakes them). The report must state the limits listed in `PLAN.md`.
+1. **The report** (T10), due November 10. The findings are in `results.md`, every experiment in `results/README.md`, and the figures in `results/charts/` (`python3 scripts/make_charts.py` remakes them). The report must state the limits listed in `PLAN.md`.
 2. **Cut for the deadline** (D-68): the hints baseline (T5), the fix for ranges read twice (T4, O-12), and the settings experiments (T7). `token_embd` on demand (T2) wasn't needed for the goal.
-3. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, a known race, robustness, huge pages.
+3. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, a known race, robustness. (Huge pages, P6, were done: no gain, D-69.)
 
 ## 8. Where things are
 

@@ -1,6 +1,6 @@
 # Results index
 
-Every experiment run so far, in order, with where its files are. Use this as the starting point for the report.
+Every experiment run so far, in order, with where its files are. Use this as the starting point for the report. The latest experiments (E9 headline in one session, E10 new prompts, E11 thread counts at other limits) are in `../results.md`, with files in `e9_headline/`, `e10_prompts/` and `e11_threads/`.
 
 **Model** for experiments 1-14: `Llama-3.2-3B-Instruct-Q4_K_M.gguf` (2,019,377,696 bytes, sha256 `6c1a2b41…c728ff`, see `environment_vcl_152.7.177.151.txt`). Experiments 15-20 add `Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf` (4,920,739,232 bytes, sha256 `7b064f58…3557c`, checked on VCL-4; both checksums in `models_sha256.txt`).
 **llama.cpp**: tag b11744, CPU only, built with OpenMP, `GGML_NATIVE=ON`, Release.

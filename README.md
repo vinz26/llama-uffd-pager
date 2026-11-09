@@ -18,7 +18,8 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - Success test with 5 runs and a slower disk (done): 8B at the 50% limit over 5 rounds, 1473 vs 3771 ms per token (2.56x, every round above 2x, E4). With disk reads capped at 500 MB/s, the speedup falls to the ratio of bytes read: from 2.29x to 1.63x on 3B (E5), and from 2.60x to 1.42x on 8B (E6).
 - 5 runs at the other limits and no-limit overhead (done): 8B at 25% is 1.99x, 8B at 75% 2.96x, 3B at 50% 2.48x (E7). With no limit, run-to-run noise dominates; best against best, the pager costs about 11% on 3B and nothing measurable on 8B (E8).
 - Huge pages, the professor's page-layout idea (done): `LLAMA_PAGER_HUGE=1` merges memory that is never dropped into 2 MB pages with `MADV_COLLAPSE`. It works with userfaultfd, but gives no gain on the VM (P6). Along the way: with 3 compute threads instead of 4 the pager does better, 3.49x on 8B at 50% (P6c).
-- Next: the report, due November 10, 2026. Results: `results/README.md`; charts: `results/charts/`.
+- Best thread count for each system, correctness on new prompts, and other limits (done): with each system at its best thread count (pager `-t 3`, unmodified `-t 4`), 8B at 50% is **3.15x** faster and 3B 3.26x (E9, 5 runs); 8B at 25% is 2.21x and at 75% 4.10x (E11). 12 more pager runs on 3 new prompts all matched unmodified output (E10). All summarised in `results.md`.
+- Next: the report, due November 10, 2026. Results: `results.md` (summary) and `results/README.md` (every experiment); charts: `results/charts/`.
 
 ## Where things are
 - `HANDOFF.md`: current state, project setup and checks, how the pager works, how to run experiments, next tasks. **Start here.**
