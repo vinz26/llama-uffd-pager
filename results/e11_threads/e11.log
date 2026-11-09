@@ -1,0 +1,40 @@
+vclvm177-159.vcl.ncsu.edu
+6.8.0-54-generic
+4
+model name	: Intel Xeon Processor (Skylake, IBRS)
+               total        used        free      shared  buff/cache   available
+Mem:            7941        1963        5537           9         686        5977
+Swap:           2047           0        2047
+Mon Nov  9 12:21:41 PM EST 2026
+12:24:39 8b_25_normal_t4_r1 exit=0 read_MB=207513 eval="3663.60 ms per token" output=IDENTICAL peak_KB=1383140
+12:27:02 8b_75_normal_t4_r1 exit=0 read_MB=144838 eval="2924.93 ms per token" output=IDENTICAL peak_KB=3775336
+12:27:49 8b_75_pager_t4_r1 exit=0 read_MB=72046 eval="894.13 ms per token" output=IDENTICAL peak_KB=3480884
+12:29:08 8b_25_pager_t3_r1 exit=0 read_MB=192292 eval="1651.08 ms per token" output=IDENTICAL peak_KB=1061396
+12:29:49 8b_75_pager_t3_r1 exit=0 read_MB=72447 eval="753.64 ms per token" output=IDENTICAL peak_KB=3480892
+12:31:19 8b_25_pager_t4_r1 exit=0 read_MB=184946 eval="1920.82 ms per token" output=IDENTICAL peak_KB=1061452
+12:31:59 8b_75_pager_t3_r2 exit=0 read_MB=72706 eval="735.72 ms per token" output=IDENTICAL peak_KB=3480884
+12:32:46 8b_75_pager_t4_r2 exit=0 read_MB=72081 eval="920.84 ms per token" output=IDENTICAL peak_KB=3480636
+12:34:17 8b_25_pager_t4_r2 exit=0 read_MB=185596 eval="1936.19 ms per token" output=IDENTICAL peak_KB=1061340
+12:37:03 8b_75_normal_t4_r2 exit=0 read_MB=179266 eval="3388.09 ms per token" output=IDENTICAL peak_KB=3775464
+12:38:21 8b_25_pager_t3_r2 exit=0 read_MB=191773 eval="1615.15 ms per token" output=IDENTICAL peak_KB=1061268
+12:41:21 8b_25_normal_t4_r2 exit=0 read_MB=207528 eval="3669.47 ms per token" output=IDENTICAL peak_KB=1383276
+12:42:08 8b_75_pager_t4_r3 exit=0 read_MB=72168 eval="892.46 ms per token" output=IDENTICAL peak_KB=3480920
+12:42:49 8b_75_pager_t3_r3 exit=0 read_MB=72472 eval="787.76 ms per token" output=IDENTICAL peak_KB=3480824
+12:45:46 8b_25_normal_t4_r3 exit=0 read_MB=207515 eval="3653.24 ms per token" output=IDENTICAL peak_KB=1382980
+12:47:05 8b_25_pager_t3_r3 exit=0 read_MB=191591 eval="1645.34 ms per token" output=IDENTICAL peak_KB=1061448
+12:49:46 8b_75_normal_t4_r3 exit=0 read_MB=171692 eval="3330.60 ms per token" output=IDENTICAL peak_KB=3775460
+12:51:16 8b_25_pager_t4_r3 exit=0 read_MB=184980 eval="1902.04 ms per token" output=IDENTICAL peak_KB=1061420
+12:52:39 8b_25_pager_t3_r4 exit=0 read_MB=192043 eval="1702.19 ms per token" output=IDENTICAL peak_KB=1061556
+12:55:12 8b_75_normal_t4_r4 exit=0 read_MB=159961 eval="3176.54 ms per token" output=IDENTICAL peak_KB=3775248
+12:58:12 8b_25_normal_t4_r4 exit=0 read_MB=207528 eval="3654.63 ms per token" output=IDENTICAL peak_KB=1383396
+12:58:54 8b_75_pager_t3_r4 exit=0 read_MB=72976 eval="805.20 ms per token" output=IDENTICAL peak_KB=3480860
+13:00:20 8b_25_pager_t4_r4 exit=0 read_MB=185308 eval="1812.60 ms per token" output=IDENTICAL peak_KB=1061432
+13:01:06 8b_75_pager_t4_r4 exit=0 read_MB=72063 eval="897.30 ms per token" output=IDENTICAL peak_KB=3480772
+13:04:07 8b_25_normal_t4_r5 exit=0 read_MB=207520 eval="3746.76 ms per token" output=IDENTICAL peak_KB=1383264
+13:05:38 8b_25_pager_t4_r5 exit=0 read_MB=185100 eval="1899.73 ms per token" output=IDENTICAL peak_KB=1061448
+13:08:04 8b_75_normal_t4_r5 exit=0 read_MB=137099 eval="2927.84 ms per token" output=IDENTICAL peak_KB=3775312
+13:08:45 8b_75_pager_t3_r5 exit=0 read_MB=72523 eval="760.83 ms per token" output=IDENTICAL peak_KB=3480880
+13:09:29 8b_75_pager_t4_r5 exit=0 read_MB=72109 eval="874.76 ms per token" output=IDENTICAL peak_KB=3480908
+13:10:51 8b_25_pager_t3_r5 exit=0 read_MB=193178 eval="1701.06 ms per token" output=IDENTICAL peak_KB=1061240
+Mon Nov  9 01:10:51 PM EST 2026
+ALL DONE

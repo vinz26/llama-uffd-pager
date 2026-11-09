@@ -1,0 +1,8 @@
+List five differences between a process and a thread, with one sentence for each. 
+Here are the five differences between a process and a thread:
+
+1.  **Resource allocation**: A process gets its own memory space and resources, while a thread shares the same resources with other threads in the same process.
+2.  **Creation and termination**: A process is created and terminated independently, while a thread is created and terminated within a process.
+3.  **Context switching**: A process is context-switched when switching between processes, while a thread is context-switched when switching between threads within the same process.
+4.  **Priority**: A process has its own priority, while a thread has a priority set by the
+

@@ -1,0 +1,50 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.005.174 I llama_completion: llama backend init
+0.00.005.196 I llama_completion: load the model and apply lora adapter, if any
+0.05.338.928 I cmn          init: llama threadpool init, n_threads = 4
+0.05.798.572 I 
+0.05.798.740 I system_info: n_threads = 4 (n_threads_batch = 4) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.05.798.753 I 
+0.05.799.421 I sampler seed: 4294967295
+0.05.799.442 I sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.05.799.452 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.05.799.452 I generate: n_ctx = 512, n_batch = 32, n_predict = 128, n_keep = 1
+0.05.799.453 I 
+1.06.023.970 I common_perf_print:    sampling time =      90.51 ms
+1.06.023.977 I common_perf_print:    samplers time =      33.95 ms /   372 tokens
+1.06.023.992 I common_perf_print:        load time =    5053.26 ms
+1.06.023.998 I common_perf_print: prompt eval time =   25059.33 ms /   244 tokens (  102.70 ms per token,     9.74 tokens per second)
+1.06.024.000 I common_perf_print:        eval time =   35059.95 ms /   127 runs   (  276.06 ms per token,     3.62 tokens per second)
+1.06.024.001 I common_perf_print:       total time =   60225.43 ms /   371 tokens
+1.06.024.002 I common_perf_print: unaccounted time =      15.63 ms /   0.0 %      (total - sampling - prompt eval - eval) / (total)
+1.06.024.003 I common_perf_print:    graphs reused =        131
+1.06.024.003 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+	Command being timed: "/home/vbhujle/llama.cpp/build/bin/llama-completion -m /home/vbhujle/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 128 -b 32 -p A file system turns a disk, which only knows how to read and write numbered blocks, into the named files and folders that people use every day. To do this it keeps several kinds of records on the disk itself. A superblock describes the whole file system: its size, the size of its blocks, and where the other records begin. A table of inodes describes each file: its owner, its permissions, its size, the times it was changed, and the list of blocks that hold its contents. Folders are files too, holding pairs of names and inode numbers. A bitmap or a free list records which blocks are still unused. Because a crash can stop the computer in the middle of an update, leaving these records in disagreement, many file systems keep a journal. Before changing the records in place, the file system writes a description of the change to the journal, and after a crash it replays or discards the unfinished entries. Caches in memory hold recently used blocks, so that repeated reads do not go to the disk, and changes are written back later in larger groups. Explain why writing the journal first makes recovery after a crash possible, and what the cost of this approach is."
+	User time (seconds): 241.48
+	System time (seconds): 5.23
+	Percent of CPU this job got: 371%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:06.36
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4952816
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 95
+	Minor (reclaiming a frame) page faults: 136103
+	Voluntary context switches: 2194
+	Involuntary context switches: 19083
+	Swaps: 0
+	File system inputs: 9635528
+	File system outputs: 112
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

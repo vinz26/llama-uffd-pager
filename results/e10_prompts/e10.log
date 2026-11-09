@@ -1,0 +1,24 @@
+vclvm177-159.vcl.ncsu.edu
+6.8.0-54-generic
+4
+Mon Nov  9 11:43:50 AM EST 2026
+11:44:14 3b_code_ref exit=0 prompt_tokens=19 bytes=597 eval="130.06 ms per token" output=IDENTICAL
+11:45:46 3b_code_p50 exit=0 prompt_tokens=19 bytes=597 eval="675.39 ms per token" output=IDENTICAL
+11:47:43 3b_code_p25 exit=0 prompt_tokens=19 bytes=597 eval="880.70 ms per token" output=IDENTICAL
+11:48:05 3b_list_ref exit=0 prompt_tokens=17 bytes=725 eval="132.75 ms per token" output=IDENTICAL
+11:49:33 3b_list_p50 exit=0 prompt_tokens=17 bytes=725 eval="647.68 ms per token" output=IDENTICAL
+11:51:29 3b_list_p25 exit=0 prompt_tokens=17 bytes=725 eval="868.44 ms per token" output=IDENTICAL
+11:52:02 3b_long_ref exit=0 prompt_tokens=244 bytes=1806 eval="137.66 ms per token" output=IDENTICAL
+11:53:46 3b_long_p50 exit=0 prompt_tokens=244 bytes=1806 eval="670.65 ms per token" output=IDENTICAL
+11:55:59 3b_long_p25 exit=0 prompt_tokens=244 bytes=1806 eval="882.62 ms per token" output=IDENTICAL
+11:56:48 8b_code_ref exit=0 prompt_tokens=19 bytes=597 eval="304.39 ms per token" output=IDENTICAL
+12:00:05 8b_code_p50 exit=0 prompt_tokens=19 bytes=597 eval="1459.54 ms per token" output=IDENTICAL
+12:04:20 8b_code_p25 exit=0 prompt_tokens=19 bytes=597 eval="1936.30 ms per token" output=IDENTICAL
+12:05:04 8b_list_ref exit=0 prompt_tokens=17 bytes=714 eval="260.29 ms per token" output=IDENTICAL
+12:08:14 8b_list_p50 exit=0 prompt_tokens=17 bytes=714 eval="1423.68 ms per token" output=IDENTICAL
+12:12:17 8b_list_p25 exit=0 prompt_tokens=17 bytes=714 eval="1844.66 ms per token" output=IDENTICAL
+12:13:24 8b_long_ref exit=0 prompt_tokens=244 bytes=1759 eval="276.06 ms per token" output=IDENTICAL
+12:17:05 8b_long_p50 exit=0 prompt_tokens=244 bytes=1759 eval="1444.68 ms per token" output=IDENTICAL
+12:21:41 8b_long_p25 exit=0 prompt_tokens=244 bytes=1759 eval="1862.32 ms per token" output=IDENTICAL
+Mon Nov  9 12:21:41 PM EST 2026
+ALL DONE
