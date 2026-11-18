@@ -180,6 +180,9 @@ Template:
 - Source: code; reason inferred
 
 ### D-20: The pager is a header-only file in llama.cpp's src/
+
+Replaced by D-70.
+
 - Date: 2026-10-22
 - Decision: all pager code lives in `llama-pager.h`, included by `llama-mmap.cpp`.
 - Why: no change to llama.cpp's CMake files is needed.
@@ -596,6 +599,74 @@ Template:
 - Result: no gain on VCL-4 (P6b, P6c): equal on 3B, 5% slower on 8B at the 50% limit. Most likely memory bandwidth, not TLB misses or prefetching, limits a multi-threaded sweep, and quantized dot products are compute-heavy.
 - Other options: hugetlbfs with UFFDIO_COPY of whole 2 MB pages (needs root to reserve pages, and layers aren't 2 MB-aligned in the file); a 2 MB-aligned file layout.
 - Source: experiment
+
+### D-70: Separate the public pager header from its implementation
+- Date: 2026-11-16
+- Decision: keep only the two public function declarations in `pager/llama-pager.h`; move the implementation, private state, helpers, and non-Linux stubs to `pager/llama-pager.cpp`. Group related implementation functions into named sections. Install both files and add the `.cpp` to llama.cpp's `LLAMA_CORE_SOURCES` with the existing patch script.
+- Why: requested code organization; callers should depend on a small interface and the implementation should compile once. Keep the paging algorithms, settings, and thread behavior unchanged.
+- Other options: split each subsystem into a separate compilation unit, or retain the header-only implementation.
+- Trade-off accepted: CMake now needs a patch as well as `llama-mmap.cpp`. The installer validates both patch sites before writing, handles fresh and previously patched checkouts, and can be rerun after source edits. One implementation file avoids exposing the shared state through a private header just to divide a roughly 700-line implementation.
+- Experiment records: preserve existing header-only snapshots; future grid runs verify and save both files. This updates D-50's source-snapshot convention.
+- Source: while building; user request
+
+### D-71: Check the split source against the old code on one machine (E12), and build only `llama-completion`
+- Date: 2026-11-17
+- Decision: before any new experiment, build two llama.cpp trees on the same VM: `~/llama.cpp` with the split source (D-70), and `~/llama.cpp-old` with E9's header-only `llama-pager.h` (identical to the last commit's), patched with the last commit's installer. Compare outputs with no limit, then time both pagers against unmodified llama.cpp at the 50% limit, 5 shuffled rounds per model, at E9's best thread counts (unmodified `-t 4`, pagers `-t 3`). `setup.sh` now builds only the `llama-completion` target.
+- Why: every result so far used the header-only code, and the split had never run on Linux (HANDOFF §2). Old and new side by side on one machine separate a code change from machine differences; comparing the new code only with E9's numbers from another VM could not. The build change: on 2026-11-17 the full build failed in llama.cpp's web-UI asset step (the "latest" UI download no longer matches b11744's file list), which also stopped `setup.sh` before the model download. The experiments only run `llama-completion`, which doesn't need the UI.
+- Other options: compare the new code only with E9's numbers (different machine; absolute times differ between VMs); check only that the output is identical (wouldn't catch a slowdown); fix the UI step by pinning the UI download (more work, not needed).
+- Trade-off accepted: about an hour of machine time, one prompt ("Hello", 64 tokens); the six-prompt check follows separately. `llama-server` and the other tools are no longer built.
+- Source: while building
+
+### D-72: Trace page-cache reads and evictions with bpftrace to test the LRU claim (E13)
+- Date: 2026-11-17
+- Decision: run unmodified llama.cpp under the limit (3B at 50% and 75%, 8B at 50%; `-t 4`, "Hello", 16 tokens) with `bpftrace` on two kernel tracepoints, `filemap:mm_filemap_add_to_page_cache` and `filemap:mm_filemap_delete_from_page_cache`, filtered to the model file's inode. Count pages in the kernel per 50 ms × 2 MiB bucket, print the counts at the end, and map buckets to layers on the Mac with the independent layer map (`plot_e13.py`). Repeat each run once without tracing to measure the overhead.
+- Why: the project's motivation (D-01, D-02: "Linux evicts the layer needed next") was only inferred from reads ≈ the whole model per token; nothing showed the eviction order. The tracepoints report every page added to or removed from the page cache with its file index, which is exactly the eviction order. Counting in the kernel keeps the output small (tens of thousands of buckets instead of tens of millions of events) and avoids dropped events.
+- What is measured: per layer and per pass, the share of the layer evicted since its previous read; when the eviction finished relative to the re-read; and the rank correlation between the order layers were read and the order they were evicted. A simulation of strict LRU on the 3B layer order gives 100% evicted and a correlation of 1.0. Note that strict LRU evicts a layer about (cache size ÷ model size) of a token after its use, not "just before" the next use; the precise claim is that of the pages in memory, the one evicted is the one needed soonest.
+- Other options: sample residency with `fincore` or `mincore` every 50 ms (simpler, but coarser and misses pages read and evicted between samples); trace page faults (shows reads, not evictions); a kernel module (unnecessary).
+- Trade-off accepted: the trace slows the run somewhat (measured by the untraced repeat); 16 tokens instead of 64 to keep the trace short; the kernel may evict in large batches, so 50 ms buckets blur the order slightly. MGLRU is enabled on this VM (`lru_gen` 0x0007), so this traces MGLRU, not the classic two-list LRU.
+- Result (2026-11-17): confirmed for unmodified llama.cpp: the whole model is read every pass at 50% and 75%, every layer is evicted between uses, in the order it was read (correlation 1.000). Not expected: with `MADV_SEQUENTIAL` or `MADV_RANDOM` on the mapping (added to E13 after the E14 smoke test), Linux keeps a fixed half of the file and reads half as much. So "the kernel can't help" is too strong: its default treatment of mmap accesses is what fails. Our explanation (inferred from the kernel source, not checked on this kernel): since Linux 6.3, `vma_has_recency()` ignores accessed bits in `VM_SEQ_READ`/`VM_RAND_READ` mappings, leaving only refault-distance detection, which keeps a stable subset of a loop about twice the memory. E14 measures what this does to speed.
+- Source: while building; result from experiment E13
+
+### D-73: Build the hints baseline (resolves D-03; reverses the D-68 cut of T5)
+- Date: 2026-11-17
+- Decision: `LLAMA_HINTS=<mode>` keeps llama.cpp's normal file mapping and gives the kernel hints that follow the pager's plan, in five modes: `random` and `sequential` (whole-mapping `madvise`), `pin` (`mlock` the non-layer tensors and the layers `plan_budget()` pins, same budget as the pager), `stream` (pin, plus at each streamed layer's start `MADV_WILLNEED` on the next streamed layer and `MADV_DONTNEED` + `POSIX_FADV_DONTNEED` on streamed layers outside the pager's window of `LLAMA_PAGER_BUFFER` layers), and `cb` (layer events only, no hints). Layer starts come from llama.cpp's scheduler evaluation callback, which the patch installs in `llama_context` when no other callback is set: it asks to see each `attn_norm-<layer>` node. A helper thread gives the hints, so compute never waits for them. The code is a separate section of `llama-pager.cpp` and reuses the pager's layer map, plan and window logic.
+- Why: the proposal promised this baseline (D-03) to show whether userfaultfd is needed or kernel hints get the same benefit; it is the comparison a reviewer asks for first. Splitting it into modes shows which part of the pager's gain the kernel can reach with each kind of hint: no readahead or more readahead, pinning alone, or pinning plus streaming. `cb` separates the callback's cost (it splits each pass into about 30 graph pieces with a synchronization each) from the hints' effect. A helper thread matches the pager, whose workers also read on their own threads.
+- Other options: detect layer starts without the callback, by polling `mincore` on the mapping (racy, slow); patch `common` or the completion tool to set the callback (more edits outside `src/`); `LD_PRELOAD` (can't see layer starts); give hints from the compute thread (simpler, but `MADV_WILLNEED` allocates and submits reads synchronously, so compute would wait).
+- Trade-off accepted: the patch now edits a third file, `src/llama-context.cpp` (two edits), and `llama-mmap.cpp` gets one more; with `LLAMA_HINTS` unset nothing changes. `mlock` needs a memlock limit above the pinned size: about 992 MiB on the VCL user session, enough for 3B at 50% (761 MiB) but not for 8B, so these runs go through `sudo systemd-run --uid` with `LimitMEMLOCK=infinity`, as E5 did. Hints are advice: the kernel may still evict a range read ahead before compute uses it; that is part of what this measures. Not yet built or run on Linux when written.
+- Result (E14, 2026-11-17): the hints work and the output stays identical. `MADV_SEQUENTIAL` alone makes unmodified llama.cpp about 2x faster; the full pin-and-stream hints reach 2.15x (8B) and 2.08x (3B). The pager is 1.44x (8B) and 1.55x (3B) faster than the best hint while reading as much or more, so userfaultfd still pays, but for how it reads, not how much.
+- Source: while building; design from NEXT_TASKS T5; result from experiment E14
+
+### D-74: Test the spread placement of pinned layers against bunched placements (E18)
+- Date: 2026-11-17
+- Decision: `LLAMA_PAGER_PIN=spread|front|back` chooses where `plan_budget()` puts the pinned layers. `spread` (the default, D-02's rule) is unchanged. `front` pins the first P layers, `back` the last P, with P taken from the spread plan (fewer only if those layers don't fit), so the three differ only in placement: the same layer count, pinned bytes within 3%. E18 runs the pager (`-t 3`) with each placement at the 50% and 75% limits, both models, 5 shuffled rounds. The hints baseline reads the same setting, since it uses the same planner.
+- Why: D-02's reason for spreading ("each pinned layer gives the disk a break to load the next streamed layer") was inferred and only simulated; E13 then showed that Linux with `MADV_SEQUENTIAL` keeps a bunched block, so the question became concrete. Keeping P fixed matters: on 3B, filling the budget with the first layers would fit 9 instead of 8 (smaller early layers), which would let `front` read less for a reason unrelated to placement.
+- Other options: let each placement fill the budget (confounds placement with bytes read); simulate only (what D-02 had).
+- Trade-off accepted: one more setting in the planner, off by default. At 25% the budget pins 0 or 1 layer, so placement is only tested at 50% and 75%.
+- Source: while building
+
+### D-75: Measure the inputs to the proposal's lower bound on this machine (E16)
+- Date: 2026-11-17
+- Decision: E16 measures the read speed of the model file with fio (8 MiB reads: O_DIRECT with 1 and 3 jobs, like one and three pager workers, and buffered with 1 job, cache cleared before each, 20 s each) and compute time with no limit (unmodified, `-t 3` and `-t 4`, both models, 5 rounds). The bound per token is max(compute time, bytes streamed per token ÷ read speed), with bytes streamed from the pager's plan and counters.
+- Why: the proposal states this bound (PROJECT_NOTES "Lower bound per token") but it was never computed. It tells how far the pager is from the best a perfect pager could do on this machine, and so where the remaining time goes.
+- Other options: use the fio numbers from VCL-2 (another machine); estimate compute time from E12's single runs (too few, E8 showed no-limit runs vary a lot).
+- Trade-off accepted: fio reads the file in order from up to three places, which is close to, not the same as, the pager's pattern. The VM disk is served from host memory, so the bound is mostly compute-bound here.
+- Source: while building; formula from the proposal
+
+### D-76: Time page-fault waits with one bpftrace probe for every system (E15)
+- Date: 2026-11-17
+- Decision: E15 times every call to the kernel's `handle_mm_fault()` from the llama-completion process (kprobe + kretprobe, filtered by the process name), for unmodified, `sequential`, `stream`, and the pager at `-t 3` and `-t 4`, both models at 50%, 2 rounds. It records the total, a histogram, the total per thread and per second.
+- Why: Linux's fault counters don't see the pager's faults (pager runs show only start-up major faults), so fault counts can't compare the systems; time spent waiting can. A file fault waits for the disk inside `handle_mm_fault()`, and a userfaultfd fault sleeps inside it (`handle_userfault`) until a worker installs the page, so one probe measures both the same way.
+- Other options: a timer inside the pager (sees only the pager); `perf sched` or off-CPU profiling (heavier; mixes in OpenMP waits); `/proc/<pid>/schedstat` (no split by cause).
+- Trade-off accepted: a retried fault is timed as two calls (the gap between them isn't counted); the pager's worker threads have the same process name and their few faults are included; the probes add about a microsecond per fault, so the traced runs' times are only used for shares, not as speed results.
+- Source: while building
+
+### D-77: The final grid (E19)
+- Date: 2026-11-17
+- Decision: one machine (VCL-6), final code. Both models; 25/50/75/100% of the file plus non-weight memory (the grid's limits, D-67) and no limit. Six systems, each at its best thread count from E9 and E14, plus the pager at the old grid's `-t 4`: unmodified `-t 4`, swap `-t 4`, `LLAMA_HINTS=sequential` `-t 4`, `LLAMA_HINTS=stream` `-t 3`, pager `-t 3`, pager `-t 4`. 5 rounds (the proposal's number), except swap: 3 rounds. Each round runs every setting once in shuffled order. All runs start through `sudo systemd-run --uid` with `LimitMEMLOCK=infinity`. A 4 GB swap file was added so the swap baseline fits 8B at 25% and 50%. Not run: swap and `stream` with no limit.
+- Why: the earlier grid (VCL-3) had 3 runs, only `-t 4`, and no hints baseline; later results came from other machines and sessions. This grid puts every system the report compares in one session on one machine.
+- Other options: 5 rounds of swap too (about 2 more hours; swap is the slowest system everywhere in the old grid, so more rounds wouldn't change any conclusion); keep 2 GB of swap and skip 8B swap at 25% and 50%.
+- Trade-off accepted: about 6 hours of machine time. The swap file is on the same virtual disk and may perform differently from VCL-3's swap partition, so swap numbers aren't comparable across machines.
+- Source: while building
 
 ### Grid results
 - E1, the first 8B result (2026-11-06, 3 rounds, all IDENTICAL), at the 50% limit: normal 4863, pager 1962 ms per token (2.48x).

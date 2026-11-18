@@ -1,0 +1,46 @@
+vclvm176-216.vcl.ncsu.edu
+6.8.0-149-generic
+4
+model name	: Intel Xeon Processor (Icelake)
+               total        used        free      shared  buff/cache   available
+Mem:            7940         749        1667          10        5848        7190
+Swap:           2047           0        2047
+Tue Nov 17 03:35:42 PM EST 2026
+15:35:50 3b_normal_none exit=0 read_MB=1942 eval="70.97 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2104932
+15:35:56 3b_old_none exit=0 read_MB=1950 eval="66.10 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2133856
+15:36:03 3b_new_none exit=0 read_MB=1951 eval="73.69 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2134020
+15:36:13 8b_normal_none exit=0 read_MB=4709 eval="146.33 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=4946824
+15:36:23 8b_old_none exit=0 read_MB=4484 eval="136.95 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=4742724
+15:36:32 8b_new_none exit=0 read_MB=4488 eval="137.33 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=4742596
+15:37:09 8b_old_t3_r1 exit=0 read_MB=138862 eval="755.24 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187308
+15:38:59 8b_normal_t4_r1 exit=0 read_MB=207569 eval="2313.51 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2578928
+15:39:35 8b_new_t3_r1 exit=0 read_MB=137991 eval="736.69 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187268
+15:40:14 8b_old_t3_r2 exit=0 read_MB=138196 eval="798.27 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187392
+15:42:04 8b_normal_t4_r2 exit=0 read_MB=207491 eval="2273.87 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2579180
+15:42:42 8b_new_t3_r2 exit=0 read_MB=139367 eval="785.30 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187696
+15:43:20 8b_new_t3_r3 exit=0 read_MB=138756 eval="774.42 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187432
+15:43:58 8b_old_t3_r3 exit=0 read_MB=138961 eval="785.66 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187432
+15:45:50 8b_normal_t4_r3 exit=0 read_MB=207483 eval="2305.09 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2578980
+15:46:29 8b_new_t3_r4 exit=0 read_MB=139054 eval="814.11 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187552
+15:47:08 8b_old_t3_r4 exit=0 read_MB=139325 eval="783.60 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187532
+15:49:01 8b_normal_t4_r4 exit=0 read_MB=207486 eval="2368.20 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2578984
+15:49:38 8b_new_t3_r5 exit=0 read_MB=138454 eval="746.22 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187320
+15:51:28 8b_normal_t4_r5 exit=0 read_MB=207475 eval="2313.86 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2579172
+15:52:07 8b_old_t3_r5 exit=0 read_MB=138996 eval="785.72 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=2187220
+15:52:32 3b_new_t3_r1 exit=0 read_MB=77836 eval="357.68 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1074468
+15:53:44 3b_normal_t4_r1 exit=0 read_MB=126561 eval="1078.09 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1154520
+15:54:07 3b_old_t3_r1 exit=0 read_MB=78046 eval="324.30 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1077484
+15:54:31 3b_new_t3_r2 exit=0 read_MB=77749 eval="347.32 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1076988
+15:54:55 3b_old_t3_r2 exit=0 read_MB=77864 eval="344.53 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1075132
+15:56:04 3b_normal_t4_r2 exit=0 read_MB=126546 eval="1028.86 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1154648
+15:57:19 3b_normal_t4_r3 exit=0 read_MB=126724 eval="1114.87 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1154520
+15:57:42 3b_new_t3_r3 exit=0 read_MB=77803 eval="324.47 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1074256
+15:58:05 3b_old_t3_r3 exit=0 read_MB=77780 eval="326.59 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1074516
+15:58:28 3b_old_t3_r4 exit=0 read_MB=78014 eval="323.92 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1074472
+15:59:41 3b_normal_t4_r4 exit=0 read_MB=126649 eval="1089.91 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1154552
+16:00:04 3b_new_t3_r4 exit=0 read_MB=78078 eval="326.39 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1074372
+16:01:20 3b_normal_t4_r5 exit=0 read_MB=126678 eval="1124.05 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1154420
+16:01:42 3b_old_t3_r5 exit=0 read_MB=77978 eval="321.13 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1074624
+16:02:05 3b_new_t3_r5 exit=0 read_MB=78333 eval="326.55 ms per token" output=IDENTICAL grid_ref=SAME peak_KB=1075068
+Tue Nov 17 04:02:05 PM EST 2026
+ALL DONE

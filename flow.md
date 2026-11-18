@@ -2,10 +2,11 @@
 
 This file follows execution through the files and functions: where each program starts, which function calls which, in what order, and where it ends.
 
-There are three things that run:
+There are four things that run:
 1. **Build time:** `setup.sh` patches and builds llama.cpp.
 2. **Milestone 1:** `tests/pager_test.c`, a standalone program.
 3. **Milestone 2:** `llama-completion` with `LLAMA_PAGER=1`, where llama.cpp runs on our pager.
+4. **Hints baseline:** `llama-completion` with `LLAMA_HINTS=<mode>`, where the kernel pages llama.cpp's normal mapping and our code only gives it hints (section 4b, D-73).
 
 Section 4 shows the **fault path**: what happens every time a thread touches a missing page. Both programs use it.
 
@@ -19,11 +20,14 @@ llama.cpp line numbers are for tag b11744 **before** the patch. Our own files ar
 setup.sh
  ├─ apt-get install build tools                 (skip with SKIP_APT=1)
  ├─ git clone llama.cpp at b11744 → ~/llama.cpp
- ├─ cp pager/llama-pager.h → ~/llama.cpp/src/
- ├─ python3 pager/apply_pager_patch.py          (run inside ~/llama.cpp)
- │    └─ edits src/llama-mmap.cpp: 5 exact text replacements
- ├─ cmake -B build && cmake --build build       (skip with SKIP_BUILD=1)
- │    └─ llama-mmap.cpp #includes llama-pager.h, so the pager is compiled into libllama
+ ├─ python3 pager/apply_pager_patch.py --llama-dir ~/llama.cpp
+ │    ├─ validates the mmap hooks, the llama-context.cpp hooks and the CMake source-list
+ │    │    entry (also accepts an existing patch, or an old one missing the hints hooks)
+ │    ├─ installs llama-pager.h and llama-pager.cpp → ~/llama.cpp/src/
+ │    └─ patches src/llama-mmap.cpp and src/llama-context.cpp (hints baseline),
+ │         and adds llama-pager.cpp to src/CMakeLists.txt
+ ├─ cmake -B build && cmake --build build --target llama-completion   (skip with SKIP_BUILD=1; D-71)
+ │    └─ compiles llama-pager.cpp into libllama; llama-mmap.cpp includes its public header
  └─ wget the model → ~/models/                  (skip with SKIP_MODEL=1)
 ```
 
@@ -103,8 +107,8 @@ main()                                            tools/completion/main.cpp
          │        ├─ ml.init_mappings()           llama-model.cpp:1890 → llama-model-loader.cpp:1411
          │        │  └─ llama_mmap::impl()        src/llama-mmap.cpp:478
          │        │     ├─ posix_fadvise(fd, SEQUENTIAL)          :488  (still runs)
-         │        │     ├─ [PAGER] llama_pager_enabled()?         llama-pager.h:617
-         │        │     │   yes → llama_pager_create(fd, size)    llama-pager.h:623
+         │        │     ├─ [PAGER] llama_pager_enabled()?         llama-pager.cpp:801
+         │        │     │   yes → llama_pager_create(fd, size)    llama-pager.cpp:807
          │        │     │          ├─ dup(fd)                      own copy of the file handle
          │        │     │          ├─ read settings: CHUNK_KB, BUDGET_MB, BUFFER, WORKERS, AHEAD
          │        │     │          ├─ eventfd() → wake_fd              wakes idle workers when ranges are queued
@@ -113,7 +117,7 @@ main()                                            tools/completion/main.cpp
          │        │     │          ├─ mmap() empty anonymous region
          │        │     │          ├─ userfaultfd, UFFDIO_API, UFFDIO_REGISTER
          │        │     │          ├─ prints "[pager] on: region 1925 MB, chunk 8192 KB, O_DIRECT reads, 3 workers"
-         │        │     │          ├─ build_layer_map()            llama-pager.h:170
+         │        │     │          ├─ build_layer_map()            llama-pager.cpp:186
          │        │     │          │    ├─ fopen("/proc/self/fd/N")  fresh handle, own file position
          │        │     │          │    ├─ gguf_init_from_file_ptr()  reads the GGUF header only
          │        │     │          │    ├─ list every tensor's position and layer, sort by position
@@ -121,25 +125,29 @@ main()                                            tools/completion/main.cpp
          │        │     │          │    │    → extend layers[N]'s last piece, else start a new piece;
          │        │     │          │    │    other tensors → others. Also fills spans (all of them, in file order)
          │        │     │          │    └─ gguf_free()
-         │        │     │          ├─ print_layer_map()            llama-pager.h:223
+         │        │     │          ├─ print_layer_map()            llama-pager.cpp:239
          │        │     │          │    walks spans, counts pages shared with file neighbours
          │        │     │          │    prints "[pager] layer map: 28 layers ... 1 split (29 pieces) ..."
          │        │     │          │    (+ one "[pager] map ..." line per layer with LLAMA_PAGER_MAP=1)
-         │        │     │          ├─ if BUDGET_MB set: plan_budget()  llama-pager.h:277
+         │        │     │          ├─ if BUDGET_MB set: plan_budget()  llama-pager.cpp:305
          │        │     │          │    budget covers all the weights → pin every layer, no buffer, done
          │        │     │          │    otherwise other tensors + buffer (BUFFER x largest layer) must fit, else
          │        │     │          │    return MAP_FAILED (llama.cpp stops: "mmap failed")
          │        │     │          │    picks the most evenly spread pinned layers that fit
+         │        │     │          │    (LLAMA_PAGER_PIN=front|back, read by pin_place_setting(): the same
+         │        │     │          │     number of layers, bunched at the start or end instead; D-74)
          │        │     │          │    prints "[pager] budget 962 MB: ... pinned 8 of 28 layers ..."
          │        │     │          │    then "[pager] loading ahead: on, with tripwires" (or off)
          │        │     │          ├─ WORKERS x std::thread(handler).detach() ──► pager threads start
          │        │     │          │                    (last, so they see the finished map and plan)
-         │        │     │          ├─ if HUGE=1: std::thread(collapser)  llama-pager.h:561
+         │        │     │          ├─ if HUGE=1: std::thread(collapser)  llama-pager.cpp:606
          │        │     │          │    every 0.5 s: each 2 MB block never dropped that is fully loaded
          │        │     │          │    → madvise(MADV_COLLAPSE), one huge page (region starts 2 MB-aligned)
          │        │     │          └─ atexit(report)               print stats at exit
          │        │     │   no  → original mmap() of the file      :495
-         │        │     └─ [PAGER] posix_madvise hints skipped
+         │        │     ├─ [PAGER] posix_madvise hints skipped
+         │        │     └─ [HINTS] no pager and llama_hints_enabled()?   llama-pager.cpp:905
+         │        │           → llama_hints_attach(addr, fd, size)       llama-pager.cpp:910  (section 4b)
          │        ├─ ggml_backend_dev_buffer_from_host_ptr(region)  llama-model.cpp:1944
          │        │     wraps our region as a CPU buffer (no copy)
          │        ├─ ml.load_all_data()           llama-model.cpp:2028 → llama-model-loader.cpp:1553
@@ -150,6 +158,9 @@ main()                                            tools/completion/main.cpp
          │        └─ the model takes ownership of the mapping
          │     `ml` goes out of scope → llama.cpp closes the model file (why D-27 exists)
          ├─ llama_init_from_model()               common.cpp:1372   creates the context (KV cache)
+         │     └─ llama_context::llama_context()  src/llama-context.cpp:227
+         │           [HINTS] no cb_eval given and llama_hints_enabled()?
+         │           → cparams.cb_eval = llama_hints_eval_cb  (the scheduler calls it, section 4b)
          └─ threadpools.init()                    common.cpp:1382   logs "llama threadpool init"
 ```
 
@@ -188,7 +199,7 @@ llama_completion(), continued                     completion.cpp
 └─ return 0
      llama_init is destroyed → model freed → llama_mmap::impl::~impl() munmaps the region
 main() returns → exit() runs the atexit handlers
-     → [PAGER] report()                           llama-pager.h:155
+     → [PAGER] report()                           llama-pager.cpp:168
         prints "[pager] faults served: ..., MB installed: ..., layers evicted: ...,
                 joined a load in progress: ..., MB loaded ahead: ..., tripwire faults: ..."
 process ends; the detached pager threads end with it
@@ -203,10 +214,10 @@ process ends; the detached pager threads end with it
 Each pager thread runs `handler()`. Page faults always come first; when there are none, it loads ranges queued ahead; when there's nothing to do, it sleeps. Shown for llama.cpp; `pager_test.c` has only the fault part, with `fill_chunk()` instead of `serve()`.
 
 ```
-handler()  llama-pager.h:527          (each worker, forever)
+handler()  llama-pager.cpp:569          (each worker, forever)
  1. read(uffd), non-blocking
       got a fault message → handle_fault(A)   (below), then back to 1
- 2. take_job()  llama-pager.h:514     lock mu; pop a queued range, add it to in_flight
+ 2. take_job()  llama-pager.cpp:556     lock mu; pop a queued range, add it to in_flight
       (queue empty → reset wake_fd so poll() sleeps)
       got one → serve(start, len, 0), count it as loaded ahead,
                 lock mu, remove it from in_flight, back to 1
@@ -216,7 +227,7 @@ handler()  llama-pager.h:527          (each worker, forever)
 The fault path:
 
 ```
-compute thread (llama.cpp)                    one pager thread: handle_fault(A)  llama-pager.h:459
+compute thread (llama.cpp)                    one pager thread: handle_fault(A)  llama-pager.cpp:501
 ──────────────────────────                    ───────────────────────────────────────
 reads a weight at address A
   page is missing → CPU page fault
@@ -228,18 +239,18 @@ reads a weight at address A
                                                [off, end) = the chunk holding A
                                                lock mu  ── bookkeeping, one worker at a time ──
                                                if a budget is on:
-                                                 find_span(A)       llama-pager.h:326  which layer piece
+                                                 find_span(A)       llama-pager.cpp:368  which layer piece
                                                                     or other tensor A is in
                                                  streamed layer?
                                                    loading ahead on: layer != current →
-                                                     layer_started(l)   llama-pager.h:441
+                                                     layer_started(l)   llama-pager.cpp:483
                                                        current = l; keep l + the next BUFFER-1 streamed
                                                        layers (next_streamed, wraps to layer 0)
                                                        evict(x) for every other loaded layer
-                                                         llama-pager.h:337: drop its queued ranges,
+                                                         llama-pager.cpp:379: drop its queued ranges,
                                                          madvise(MADV_DONTNEED) on each piece,
                                                          rounded inward (shared edge pages stay)
-                                                       queue_layer(next)  llama-pager.h:424: its pieces
+                                                       queue_layer(next)  llama-pager.cpp:466: its pieces
                                                          in chunk-sized ranges, minus each piece's
                                                          tripwire page and the page before it;
                                                          write wake_fd → idle workers wake (step 2)
@@ -252,7 +263,7 @@ reads a weight at address A
                                                  loading it: joined++, return (its UFFDIO_COPY
                                                  wakes this thread too)
                                                add [off, end) to in_flight, unlock
-                                               serve(buf, off, len, A)  llama-pager.h:350
+                                               serve(buf, off, len, A)  llama-pager.cpp:392
                                                  (outside the lock: several workers serve at once,
                                                   each with its own buf)
                                                  pread(direct_fd)   O_DIRECT: disk → buf, no page cache
@@ -273,17 +284,67 @@ With loading ahead working, compute mostly finds the next layer already in memor
 
 ---
 
+## 4b. The hints baseline: `LLAMA_HINTS=<mode>` (D-73)
+
+No userfaultfd and no pager threads: llama.cpp keeps its own `mmap()` of the file, and every missing page is a normal kernel fault served from the page cache. Our code only gives the kernel hints. Threads: main, compute, and with `stream` or `cb` one helper thread, `hinter()`.
+
+```
+llama_hints_attach(addr, fd, size)  llama-pager.cpp:910      main thread, during load
+ ├─ read LLAMA_HINTS: random | sequential | pin | stream | cb   (anything else: exit)
+ ├─ dup(fd)                                    own handle, for posix_fadvise
+ ├─ random / sequential → madvise(MADV_RANDOM / MADV_SEQUENTIAL) on the whole mapping
+ ├─ pin / stream → needs LLAMA_PAGER_BUDGET_MB (else exit)
+ │    ├─ build_layer_map(), print_layer_map(), plan_budget()    the pager's own, same plan
+ │    └─ hint_lock() = mlock() each non-layer tensor and each pinned layer's pieces
+ │         (rounded outward; prints "[hints] locked ... MB")
+ ├─ stream / cb → std::thread(hinter).detach() ──► helper thread starts
+ └─ atexit(hints_report)                       prints "[hints] layer starts: ..., MB asked for ahead: ..."
+```
+
+During each pass over the weights (warm-up, prompt, every token):
+
+```
+main thread: ggml_backend_sched_compute_splits()   ggml/src/ggml-backend.cpp:1903 (callback branch)
+ for each node t of the graph:
+   llama_hints_eval_cb(t, ask = true)            llama-pager.cpp:974
+     t named "attn_norm-<il>" (a layer's first node)? → true, otherwise false
+   compute the nodes up to t together (compute threads), synchronize
+   llama_hints_eval_cb(t, ask = false)
+     events++; push il onto started; notify ─────────► hinter()  llama-pager.cpp:783   helper thread
+   continue with the next nodes                         wait for started; take the latest il, clear
+                                                        stream: hint_layer_started(il)  llama-pager.cpp:763
+                                                          pinned layer or same layer → nothing
+                                                          keep il + the next BUFFER-1 streamed layers
+                                                          hint_drop(x) for every other kept layer  :749
+                                                            madvise(MADV_DONTNEED) + posix_fadvise(
+                                                            POSIX_FADV_DONTNEED), rounded inward
+                                                          hint_willneed(next)  :740
+                                                            madvise(MADV_WILLNEED): kernel reads it
+                                                            into the page cache in the background
+                                                        cb: nothing (measures the callback's cost)
+```
+
+`random`, `sequential` and `pin` don't install layer events: the callback answers false to every node, so the scheduler computes each graph in one piece as usual.
+
+---
+
 ## 5. Who calls what
+
+`pager/llama-pager.h` declares the public entry points: two for the pager, three for the hints baseline (D-73). Definitions and internal helpers live in `pager/llama-pager.cpp`; runtime call order is unchanged by the source split (D-70).
 
 | File | Function | Called by | Runs on |
 |---|---|---|---|
 | `tests/pager_test.c` | `main` | the OS | main thread |
 | | `make_file`, `check_page` | `main` | main thread |
 | | `handler` → `fill_chunk` | `pthread_create` in `main` | handler thread |
-| `pager/llama-pager.h` | `llama_pager_enabled`, `llama_pager_create` | `llama_mmap::impl` (patched `llama-mmap.cpp`) | main thread, during load |
+| `pager/llama-pager.cpp` | `llama_pager_enabled`, `llama_pager_create` | `llama_mmap::impl` (patched `llama-mmap.cpp`) | main thread, during load |
 | | `build_layer_map`, `print_layer_map`, `plan_budget` | `llama_pager_create` | main thread, during load |
 | | `handler` → `handle_fault` (→ `find_span`, `layer_started` → `evict`, `queue_layer`), `take_job`, `serve` | `std::thread` in `llama_pager_create`, once per worker | pager threads |
 | | `report` | `atexit`, at process exit | main thread |
+| | `llama_hints_enabled`, `llama_hints_attach` (→ `build_layer_map`, `print_layer_map`, `plan_budget`, `hint_lock`) | `llama_mmap::impl` (patched `llama-mmap.cpp`); `llama_hints_enabled` also from `llama_context` (patched `llama-context.cpp`) | main thread, during load |
+| | `llama_hints_eval_cb` | the ggml scheduler, as `cb_eval` | main thread, every pass |
+| | `hinter` → `hint_layer_started` (→ `next_streamed`, `hint_drop`, `hint_willneed`) | `std::thread` in `llama_hints_attach` (`stream`, `cb`) | helper thread |
+| | `hints_report` | `atexit`, at process exit | main thread |
 | `tests/check_layer_map.py` | script (uses gguf-py's `GGUFReader`) | you, to check the layer map | separate program |
 | `pager/apply_pager_patch.py` | script | you or `setup.sh` | build time |
 | `setup.sh` | script | you | build time |
@@ -292,4 +353,4 @@ With loading ahead working, compute mostly finds the next layer already in memor
 
 ## Not in the flow yet
 
-Loading ahead and tripwires exist (section 4). The swap baseline adds no code: it's unmodified llama.cpp with `--load-mode none`. Not built: the madvise/fadvise baseline, cut for the deadline (D-68), and the token_embd change for models with a separate output layer. If either is added, update this file in the same change.
+Loading ahead and tripwires exist (section 4). The swap baseline adds no code: it's unmodified llama.cpp with `--load-mode none`. The madvise/fadvise baseline, cut for the November 10 deadline (D-68), now exists (section 4b, D-73). Not built: the token_embd change for models with a separate output layer. If it is added, update this file in the same change.

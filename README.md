@@ -29,7 +29,7 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 - `decisions.md`: every design decision, with the reasons, alternatives and trade-offs; open decisions at the end.
 - `flow.md`: how the code runs (entry and exit points, threads, call order).
 - `PROJECT_NOTES.md`, `RUNLOG.md`, `commands_history.txt`: history from milestones 1-2 (notes, every command we ran, the shell history).
-- `pager/`: `llama-pager.h` (the pager) and `apply_pager_patch.py` (hooks it into llama.cpp).
+- `pager/`: `llama-pager.h` declares the public API; `llama-pager.cpp` implements the pager; `apply_pager_patch.py` installs both files and connects them to llama.cpp and CMake.
 - `tests/`: `pager_test.c`, the standalone userfaultfd test; `check_layer_map.py`, an independent check of the layer map.
 - `results/`: logs, scripts and summaries of every experiment, plus the exact pager code each step ran with. Start with `results/README.md`.
 
@@ -37,9 +37,9 @@ Team: Vineeta Vishwas Bhujle, Smruthi Bangalore Thandava Murthy.
 Needs llama.cpp tag **b11744** and a 4-bit GGUF model (we used Llama-3.2-3B-Instruct-Q4_K_M, and Meta-Llama-3.1-8B-Instruct-Q4_K_M for the grid). Neither is in this repo. On a fresh Ubuntu machine, `./setup.sh` does steps 1-4 and downloads the model. By hand:
 
 1. Clone llama.cpp and check out tag b11744 into `~/llama.cpp`.
-2. Copy the header: `cp pager/llama-pager.h ~/llama.cpp/src/`
-3. From `~/llama.cpp`, apply the patch: `python3 /path/to/pager/apply_pager_patch.py` (it should print `patched src/llama-mmap.cpp`).
-4. Build: `cmake -B build` then `cmake --build build -j4`.
+2. From this repo, install and patch: `python3 pager/apply_pager_patch.py --llama-dir ~/llama.cpp`. This copies both pager files and updates `src/llama-mmap.cpp` and `src/CMakeLists.txt`. It also upgrades an existing header-only installation and is safe to rerun.
+3. Change to the llama.cpp checkout: `cd ~/llama.cpp`.
+4. Build: `cmake -B build` then `cmake --build build -j4 --target llama-completion`. (Building every target fails in llama.cpp's web-UI download since November 2026; the experiments only need `llama-completion`.)
 5. Run with the pager on:
 ```
 LLAMA_PAGER=1 ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p "Hello"
@@ -47,6 +47,25 @@ LLAMA_PAGER=1 ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_
 It prints `[pager] on: ...` at the start and `[pager] faults served: ...` at the end. Without `LLAMA_PAGER=1`, llama.cpp runs unmodified.
 
 `--no-repack` is required. With repacking on, llama.cpp copies all weights at load time and the pager has no effect.
+
+## Editing the pager
+
+Edit `pager/llama-pager.cpp` for implementation changes and `pager/llama-pager.h` for public API changes. The implementation is grouped into internal state, layer mapping and budget planning, fault handling and loading ahead, huge-page promotion, and initialization. Internal helpers and state remain private to that compilation unit.
+
+After editing, rerun the installer from this repo, then rebuild the llama.cpp checkout:
+
+```bash
+python3 pager/apply_pager_patch.py --llama-dir ~/llama.cpp
+cmake --build ~/llama.cpp/build -j4 --target llama-completion
+```
+
+CMake compiles `llama-pager.cpp` separately into `libllama`; `llama-mmap.cpp` includes only the API header. On non-Linux platforms the implementation supplies disabled stubs. Historical code snapshots in `results/` retain the exact header-only versions used for those measurements; new grid runs save both source files.
+
+Installer regression checks (requires a llama.cpp checkout containing tag b11744; the checks use temporary copies):
+
+```bash
+PAGER_TEST_LLAMA_DIR=~/llama.cpp python3 -m unittest discover -s tests -p 'test_pager_install.py' -v
+```
 
 ## Pager settings (environment variables)
 | Variable | Default | Meaning |
@@ -60,8 +79,20 @@ It prints `[pager] on: ...` at the start and `[pager] faults served: ...` at the
 | `LLAMA_PAGER_DIRECT=0` | O_DIRECT on | read through the page cache instead |
 | `LLAMA_PAGER_MAP=1` | off | print the full layer map at start-up |
 | `LLAMA_PAGER_HUGE=1` | off | turn memory that is never dropped into 2 MB huge pages with `MADV_COLLAPSE` (experiment P6: no gain on VCL) |
+| `LLAMA_PAGER_PIN` | `spread` | where the budget's pinned layers go: `spread` evenly, or bunched at the `front` or `back` (experiment E18; same number of layers) |
 
 To run under a memory limit like the experiments: `systemd-run --user --scope -p MemoryMax=1105M -p MemorySwapMax=0 env LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 ./build/bin/llama-completion ...` (see `results/README.md`).
+
+## Hints baseline (environment variables, D-73)
+Without `LLAMA_PAGER`, `LLAMA_HINTS` keeps llama.cpp's normal file mapping and only gives the kernel hints that follow the pager's plan. `pin` and `stream` use `LLAMA_PAGER_BUDGET_MB` and `LLAMA_PAGER_BUFFER` like the pager, and need a memlock limit above the pinned size (for example `sudo systemd-run --uid=$(id -u) -p LimitMEMLOCK=infinity ...`).
+
+| `LLAMA_HINTS=` | Hints given |
+|---|---|
+| `random` | `madvise(MADV_RANDOM)` on the whole mapping: no readahead |
+| `sequential` | `madvise(MADV_SEQUENTIAL)` on the whole mapping |
+| `pin` | `mlock` the non-layer tensors and the pinned layers; the kernel pages the rest |
+| `stream` | `pin`, plus at each streamed layer's start: `MADV_WILLNEED` on the next streamed layer, `MADV_DONTNEED` and `POSIX_FADV_DONTNEED` on the streamed layers outside the window |
+| `cb` | no hints, only the layer callback (measures its cost) |
 
 ## Test program
 ```

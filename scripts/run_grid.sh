@@ -97,13 +97,15 @@ run_one() {  # model limit system round
 }
 
 # Every result must come from the code in the repo.
-if ! cmp -s "$REPO/pager/llama-pager.h" "$HOME/llama.cpp/src/llama-pager.h"; then
-    echo "src/llama-pager.h differs from the repo: copy it over and rebuild first"; exit 1
-fi
-[ "$BIN" -nt "$HOME/llama.cpp/src/llama-pager.h" ] || { echo "the build is older than llama-pager.h: rebuild first"; exit 1; }
+for source in llama-pager.h llama-pager.cpp; do
+    if ! cmp -s "$REPO/pager/$source" "$HOME/llama.cpp/src/$source"; then
+        echo "src/$source differs from the repo: run pager/apply_pager_patch.py and rebuild first"; exit 1
+    fi
+    [ "$BIN" -nt "$HOME/llama.cpp/src/$source" ] || { echo "the build is older than $source: rebuild first"; exit 1; }
+done
 
 mkdir -p "$GRID" "$OUT"
-cp "$REPO/pager/llama-pager.h" "$OUT/"
+cp "$REPO/pager/llama-pager.h" "$REPO/pager/llama-pager.cpp" "$OUT/"
 hostname; uname -r; date
 
 # The reference output for each model comes first.

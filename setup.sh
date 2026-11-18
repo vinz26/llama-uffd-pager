@@ -42,17 +42,14 @@ fi
 
 # 3. The pager
 say "Installing the pager"
-cp "$REPO_DIR/pager/llama-pager.h" "$LLAMA_DIR/src/llama-pager.h"
-if grep -q "llama-pager.h" "$LLAMA_DIR/src/llama-mmap.cpp"; then
-    echo "llama-mmap.cpp is already patched"
-else
-    (cd "$LLAMA_DIR" && python3 "$REPO_DIR/pager/apply_pager_patch.py")
-fi
+python3 "$REPO_DIR/pager/apply_pager_patch.py" --llama-dir "$LLAMA_DIR"
 
 # 4. Build
 if [ -z "${SKIP_BUILD:-}" ]; then
-    say "Building llama.cpp (a few minutes; run this inside tmux so a dropped connection does not kill it)"
-    (cd "$LLAMA_DIR" && cmake -B build && cmake --build build -j"$(nproc)")
+    say "Building llama-completion (a few minutes; run this inside tmux so a dropped connection does not kill it)"
+    # Only the program the experiments use. Building every target fails since
+    # 2026-11-17 in llama.cpp's web-UI asset step, which b11744 can't satisfy (D-71).
+    (cd "$LLAMA_DIR" && cmake -B build && cmake --build build -j"$(nproc)" --target llama-completion)
 fi
 
 # 5. Model
