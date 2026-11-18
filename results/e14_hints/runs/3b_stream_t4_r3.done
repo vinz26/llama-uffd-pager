@@ -1,0 +1,1 @@
+17:33:18 3b_stream_t4_r3 exit=0 seconds=42 read_MB=77575 eval="602.31 ms per token" output=IDENTICAL peak_KB=1154512 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 

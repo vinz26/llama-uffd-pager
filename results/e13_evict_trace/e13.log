@@ -1,0 +1,25 @@
+vclvm176-216.vcl.ncsu.edu
+6.8.0-149-generic
+bpftrace v0.20.2
+Tue Nov 17 16:09:39 EST 2026
+0x0007
+16:10:03 3b_l50_none_trace exit=0 inode=1338359 eval="1129.29 ms per token" output=IDENTICAL_PREFIX trace_lines=53006
+/home/sbangal6/llama-uffd-pager/results/e13_evict_trace/e13.sh: line 71: /home/sbangal6/e13/3b_l50_none_plain.bt: No such file or directory
+16:10:24 3b_l50_none_plain exit=0 inode=1338359 eval="1072.29 ms per token" output=IDENTICAL_PREFIX trace_lines=0
+16:10:52 3b_l75_none_trace exit=0 inode=1338359 eval="1395.80 ms per token" output=IDENTICAL_PREFIX trace_lines=52498
+/home/sbangal6/llama-uffd-pager/results/e13_evict_trace/e13.sh: line 71: /home/sbangal6/e13/3b_l75_none_plain.bt: No such file or directory
+16:11:14 3b_l75_none_plain exit=0 inode=1338359 eval="1151.22 ms per token" output=IDENTICAL_PREFIX trace_lines=0
+16:12:04 8b_l50_none_trace exit=0 inode=1338284 eval="2481.67 ms per token" output=IDENTICAL_PREFIX trace_lines=122494
+/home/sbangal6/llama-uffd-pager/results/e13_evict_trace/e13.sh: line 71: /home/sbangal6/e13/8b_l50_none_plain.bt: No such file or directory
+16:12:48 8b_l50_none_plain exit=0 inode=1338284 eval="2324.30 ms per token" output=IDENTICAL_PREFIX trace_lines=0
+16:13:05 3b_l50_sequential_trace exit=0 inode=1338359 eval="672.32 ms per token" output=IDENTICAL_PREFIX trace_lines=20930
+/home/sbangal6/llama-uffd-pager/results/e13_evict_trace/e13.sh: line 71: /home/sbangal6/e13/3b_l50_sequential_plain.bt: No such file or directory
+16:13:17 3b_l50_sequential_plain exit=0 inode=1338359 eval="529.71 ms per token" output=IDENTICAL_PREFIX trace_lines=0
+16:13:45 8b_l50_sequential_trace exit=0 inode=1338284 eval="1233.45 ms per token" output=IDENTICAL_PREFIX trace_lines=43944
+/home/sbangal6/llama-uffd-pager/results/e13_evict_trace/e13.sh: line 71: /home/sbangal6/e13/8b_l50_sequential_plain.bt: No such file or directory
+16:14:08 8b_l50_sequential_plain exit=0 inode=1338284 eval="1096.45 ms per token" output=IDENTICAL_PREFIX trace_lines=0
+16:15:11 3b_l50_random_trace exit=0 inode=1338359 eval="3477.01 ms per token" output=IDENTICAL_PREFIX trace_lines=24511
+/home/sbangal6/llama-uffd-pager/results/e13_evict_trace/e13.sh: line 71: /home/sbangal6/e13/3b_l50_random_plain.bt: No such file or directory
+16:16:11 3b_l50_random_plain exit=0 inode=1338359 eval="3369.33 ms per token" output=IDENTICAL_PREFIX trace_lines=0
+Tue Nov 17 16:16:11 EST 2026
+ALL DONE

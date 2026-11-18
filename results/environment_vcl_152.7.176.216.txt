@@ -1,0 +1,105 @@
+# VCL machine for E12 onward (from 2026-11-17)
+# captured 2026-11-17T20:33Z
+
+== OS / kernel
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+6.8.0-149-generic
+kvm
+vclvm176-216.vcl.ncsu.edu
+
+== CPU
+CPU(s):                                  4
+Model name:                              Intel Xeon Processor (Icelake)
+Thread(s) per core:                      1
+Core(s) per socket:                      2
+Socket(s):                               2
+L1d cache:                               128 KiB (4 instances)
+L2 cache:                                16 MiB (4 instances)
+L3 cache:                                32 MiB (2 instances)
+NUMA node(s):                            1
+Flags: (has avx2: yes, avx512f: yes)
+
+== Memory
+               total        used        free      shared  buff/cache   available
+Mem:           7.8Gi       1.7Gi       557Mi        10Mi       5.8Gi       6.1Gi
+Swap:          2.0Gi       268Ki       2.0Gi
+NAME      TYPE      SIZE USED PRIO
+/dev/dm-0 partition   2G 268K   -2
+(no swap if empty)
+
+== Kernel memory settings (not recorded on earlier machines)
+mglru enabled: 0x0007
+thp enabled: always [madvise] never
+thp defrag: always defer defer+madvise [madvise] never
+swappiness: 60
+page-cluster: 3
+unprivileged_userfaultfd: 0
+
+== Disk
+NAME     SIZE ROTA MODEL TYPE
+loop0      4K    1       loop
+loop1     74M    1       loop
+loop2     74M    1       loop
+loop3   66.8M    1       loop
+loop4   66.8M    1       loop
+loop5  531.4M    1       loop
+loop6  531.5M    1       loop
+loop7  606.1M    1       loop
+loop8    616M    1       loop
+loop9   91.7M    1       loop
+loop10   395M    1       loop
+loop11   402M    1       loop
+loop12  49.3M    1       loop
+loop13  44.7M    1       loop
+loop15 222.9M    1       loop
+loop16   223M    1       loop
+vda      101G    1       disk
+/dev/mapper/ubuntu-root   97G   23G   70G  25% /
+ext4   rw,relatime,errors=remount-ro
+vda: logical_block_size=512 scheduler=none [mq-deadline]  read_ahead_kb=128
+
+== cgroup
+cpuset cpu io memory hugetlb pids rdma misc
+systemd 255 (255.4-1ubuntu8.18)
+
+== Services stopped for timing
+avahi-daemon: masked and stopped at 20:36Z (it restarted itself after a plain stop and used about 12% of a CPU)
+
+== Toolchain
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+cmake version 3.28.3
+Python 3.12.3
+bpftrace v0.20.2
+
+== llama.cpp (new, ~/llama.cpp)
+b11744
+7adf160c411e7a55d9ee75b5d41deb497969dac4
+ M src/CMakeLists.txt
+ M src/llama-mmap.cpp
+?? src/llama-pager.cpp
+?? src/llama-pager.h
+BUILD_SHARED_LIBS:BOOL=ON
+CMAKE_BUILD_TYPE:STRING=Release
+GGML_AVX2:BOOL=OFF
+GGML_AVX512:BOOL=OFF
+GGML_CPU_REPACK:BOOL=ON
+GGML_NATIVE:BOOL=ON
+GGML_OPENMP:BOOL=ON
+a225fb34f3f4e055138548c988ee32295d785b34181a663474f1be4cbcced08e  src/llama-pager.h
+ba01c84ad76d42c2e31be21bb983aefcbd69b6dfd05c9d23063b7988cea1fdbc  src/llama-pager.cpp
+
+== llama.cpp (old, ~/llama.cpp-old: E9's header-only llama-pager.h)
+b11744
+ M src/llama-mmap.cpp
+?? src/llama-pager.h
+64314a5165710fe9e09d8c604845e858ce2f438822a2f82fd2bfc20bdaf69be9  src/llama-pager.h
+
+== Models
+-rw-r--r-- 1 sbangal6 mlocate 2019377696 Nov 17 15:31 /home/sbangal6/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf
+-rw-r--r-- 1 sbangal6 mlocate 4920739232 Nov 17 15:30 /home/sbangal6/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
+(sha256 checked OK against results/models_sha256.txt)
+
+== Changes after capture
+2026-11-17 18:40 EST: added a 4 GB swap file (/swapfile, priority -3) next to the 2 GB swap partition,
+so the swap baseline in E19 can run 8B at the 25% and 50% limits (it needs region - budget + 200 MB free).
+Only the swap baseline may swap; every other run has MemorySwapMax=0.

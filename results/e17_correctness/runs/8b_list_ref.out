@@ -1,0 +1,8 @@
+List five differences between a process and a thread, with one sentence for each. A process is a separate instance of a program, while a thread is a separate flow of execution within a process.
+A process has its own memory space, while a thread shares the memory space of its parent process.
+A process has its own file descriptors, while a thread shares the file descriptors of its parent process.
+A process has its own program counter, while a thread shares the program counter of its parent process.
+A process has its own stack, while a thread shares the stack of its parent process.
+A process has its own open files, while a thread shares the open files of its parent process. 
+Note: The above differences are
+

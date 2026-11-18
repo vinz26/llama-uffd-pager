@@ -1,0 +1,12 @@
+E13 8b_l50_sequential_trace: model 8b, 32 layers; times from the start of the run
+pages read in: 10,578,719 (40.4 GiB) = 8.8 x the weights
+pages evicted: 9,974,758 (38.1 GiB)
+times each layer was read in (layer 0 first): 17.9 17.9 17.9 18.2 17.8 18.2 17.9 17.8 18.2 1.0 17.9 18.2 17.8 18.0 18.2 18.2 17.9 17.8 6.2 1.0 1.0 1.0 1.0 1.0 1.0 1.0 1.0 1.0 1.0 1.0 1.0 1.0
+times the non-layer tensors were read in: 1.1
+layers read only once (stayed in memory after the first pass): 14 [9, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+layer re-reads analysed: 307 (each layer, every pass after its first read)
+share of the layer evicted since its previous read: median 60%, 10th percentile 29%
+time between 90% of that eviction and the re-read: median 1100 ms (10th-90th percentile 1000-1400 ms)
+time between two reads of the same layer (about one token): median 1200 ms
+eviction order vs read order (Spearman rank correlation over all re-reads): 1.000 (1 = evicted exactly in the order read, oldest first, so the layer needed soonest goes first)
+resolution: 50 ms x 2 MiB buckets

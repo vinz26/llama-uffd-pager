@@ -1,0 +1,25 @@
+E16: inputs to the proposal's lower bound, and the bound vs the pager (D-75)
+Machine: VCL-6 vclvm176-216, 2026-11-17 18:44-18:48 EST. Bound per token = max(compute, streamed / read speed).
+
+Read speed of the 8B model file, fio, 8 MiB reads, cache cleared, 20 s each:
+  direct_1job     14.52 GB/s
+  direct_3jobs    24.99 GB/s
+  buffered_1job    1.92 GB/s
+
+Compute time with no limit (unmodified, "Hello", 64 tokens, 5 rounds), ms per token:
+  3b -t 3: median   86.7, min   81.3, max   94.5  (n=5)
+  3b -t 4: median   67.5, min   62.7, max   90.3  (n=5)
+  8b -t 3: median  202.5, min  176.5, max  207.7  (n=5)
+  8b -t 4: median  143.9, min  139.7, max  159.6  (n=5)
+
+Bound at the 50% budget, for the pager's setting (-t 3 compute, 3 workers = fio with 3 jobs):
+  3b: streamed 1.23 GB per pass (pager's own counter, E14); read time 49 ms at 25.0 GB/s (84 ms at 1 job); compute 87 ms
+      bound = 87 ms per token; pager (E14, -t 3) 338 ms = 3.9x the bound
+  8b: streamed 2.94 GB per pass (pager's own counter, E14); read time 117 ms at 25.0 GB/s (202 ms at 1 job); compute 202 ms
+      bound = 202 ms per token; pager (E14, -t 3) 760 ms = 3.8x the bound
+
+Reading: on this VM the disk (served from host memory) could deliver a pass's streamed bytes in about a tenth
+of a second, and compute alone takes about as long, so a perfect pager would run close to the no-limit speed.
+The pager is about 4x above that bound: most of its time goes neither to compute nor to raw disk transfer.
+E15 (time compute threads wait in page faults) measures where that time goes. Caveats: fio reads in order from
+up to three places, not the pager's pattern; compute with no limit varies a lot run to run (E8).

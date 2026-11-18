@@ -1,10 +1,10 @@
 # Handoff: where the project is and how to carry on
 
-Last updated 2026-11-07. Read this first; it points to everything else. For what to do next, follow the status at the top of `PLAN.md`.
+Last updated 2026-11-18 (new experiments E12-E19 on VCL-6, hints baseline built, 15-minute deck). Read this first; it points to everything else. For the newest work, section 1b below is current; `PLAN.md`'s status predates it.
 
 ## 1. Where things stand
 
-**The pager is built and the main goal is met:** 2.68x faster than unmodified llama.cpp on 8B at the 50% limit, with identical output. **The deadline is November 10, 2026.**
+**The pager is built and the main goal is met:** 2.68x faster than unmodified llama.cpp on 8B at the 50% limit, with identical output. The November 10 deadline (D-68) passed; on 2026-11-17 Smruthi said there is plenty of time, so the cut work is back (section 1b).
 
 All five components from the proposal work on both models:
 
@@ -75,11 +75,30 @@ The pager reads 40% less from disk than the kernel (76 GB vs 127 GB per run): th
 
 **What's left** (section 7): the report. All experiments are done, and the charts are in `results/charts/`.
 
+## 1b. New since 2026-11-17 (VCL-6, `152.7.176.216`)
+
+The machine and every change are recorded in `results/environment_vcl_152.7.176.216.txt` (AVX-512 CPU, avahi masked, a 4 GB swap file added). Results are indexed in `results/README.md`, rows 32 onward.
+
+| Exp. | What | State | Result |
+|---|---|---|---|
+| E12 | split source (D-70) vs the old header-only code, same machine | done | same output, same speed within noise (D-71) |
+| E13 | bpftrace on page-cache add/evict for the model file (D-72) | done | unmodified rereads the whole model every pass, at 50% and 75%, evicting in read order; with `MADV_SEQUENTIAL`/`MADV_RANDOM` Linux keeps a fixed half |
+| E14 | hints baseline (D-73: `LLAMA_HINTS=random/sequential/pin/stream/cb`) vs pager, 50% | done | `sequential` alone 2.0x over unmodified, full hints 2.1x, pager 3.1-3.2x: **1.44x (8B) and 1.55x (3B) over the best hints** |
+| E16 | proposal's lower bound (D-75) | done | pager at 3.8-3.9x the bound: most time is neither compute nor disk transfer |
+| E17 | 5 more prompts on the final code, pager 25/50%, hints 50% | runs done, not summarized yet | |
+| E15 | time spent waiting in page faults, one bpftrace probe for every system (D-76) | runs done, not summarized yet | |
+| E18 | pinned layers spread vs bunched, `LLAMA_PAGER_PIN` (D-74) | runs done, not summarized yet | |
+| E19 | final grid: 6 systems x 5 limits x 2 models, 5 rounds (swap 3) (D-77) | partial: logs copied up to round 3 (2026-11-17 23:49), not summarized | |
+
+The queue runs in tmux session `queue` on VCL-6 (`results/queue_e15_e19.sh`; resumable). Logs are copied to `results/<exp>/runs/` from the Mac. The 15-minute deck (`results/presentation/deck_v3/`) includes E13 and E14 (slides 2, 20 and 21 of 22, no backup slides); E15-E19 aren't in it yet.
+
+Code changes: the hints baseline in `pager/llama-pager.cpp` (installer now also patches `src/llama-context.cpp`; tests updated, all pass on b11744), `LLAMA_PAGER_PIN` in `plan_budget()`, `setup.sh` builds only `llama-completion` (the full build now fails in llama.cpp's web-UI download, D-71). Committed on 2026-11-18.
+
 ## 2. Set up a machine for the project (about 15 minutes)
 
 All our results use the **Ubuntu 24.04** VCL image (kernel 6.8); the 22.04 image has kernel 5.15 and wasn't tested.
 
-1. With the repo on the machine, run `bash setup.sh` from the repo, inside `tmux`. It installs tools, clones llama.cpp at **b11744**, copies `pager/llama-pager.h` into it, patches `src/llama-mmap.cpp`, builds, and downloads the 3B model. It doesn't download 8B: get that from the URL in `NEXT_TASKS.md` T1, into `~/models/`.
+1. With the repo on the machine, run `bash setup.sh` from the repo, inside `tmux`. It installs tools, clones llama.cpp at **b11744**, installs `pager/llama-pager.h` and `pager/llama-pager.cpp`, patches `src/llama-mmap.cpp` and `src/CMakeLists.txt`, builds, and downloads the 3B model. It doesn't download 8B: get that from the URL in `NEXT_TASKS.md` T1, into `~/models/`.
 2. Check it works:
 ```
 cd ~/llama.cpp
@@ -102,11 +121,13 @@ grep -E " eval time|^\[pager\]" ~/err_lim.txt
    Expect `IDENTICAL` and `loading ahead: on, with tripwires`. Speed depends on the machine: 3B at the 50% limit took about 420 ms per token on VCL-2 (1105 MB limit) and 935 on the grid machine (1128 MB limit).
 4. Optional, for profiling: `sudo apt-get install linux-tools-common linux-tools-$(uname -r)` and `sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0`.
 
-To change the pager: edit `pager/llama-pager.h` in the repo, `cp` it to `~/llama.cpp/src/`, then `cmake --build build -j4 --target llama-completion` in `~/llama.cpp`. The patch to `llama-mmap.cpp` never needs redoing.
+To change the pager: edit `pager/llama-pager.cpp` (or the public API in `pager/llama-pager.h`), run `python3 pager/apply_pager_patch.py --llama-dir ~/llama.cpp` from this repo, then `cmake --build ~/llama.cpp/build -j4 --target llama-completion`. Rerunning the installer also upgrades an old header-only checkout: it adds the implementation to CMake even if `llama-mmap.cpp` is already patched.
+
+Source-split validation (2026-11-16): all four installer integration tests passed against b11744, and the patched `libllama` built on macOS with Metal and OpenMP disabled. A source comparison confirmed that the implementation changed only in includes, comments, and public function linkage. The Linux implementation has not been built or run after this refactor; repeat the Linux build and output comparisons above before taking new measurements.
 
 ## 3. How the pager works
 
-All the code is in `pager/llama-pager.h` (one header, about 600 lines). The patch makes llama.cpp call `llama_pager_create(fd, size)` instead of `mmap()` when `LLAMA_PAGER=1`. Settings are environment variables, listed in `README.md`.
+The public API is in `pager/llama-pager.h`; the implementation is in `pager/llama-pager.cpp`, compiled separately into `libllama` (D-70). The implementation has sections for state, layer mapping and budgets, fault handling and loading ahead, huge pages, and initialization. The patch makes llama.cpp call `llama_pager_create(fd, size)` instead of `mmap()` when `LLAMA_PAGER=1`. Settings are environment variables, listed in `README.md`.
 
 **At load** (`llama_pager_create`): open the file a second time with O_DIRECT; make an empty anonymous region the size of the file; register it with userfaultfd (missing mode); read the GGUF header and group tensors into layers (`build_layer_map`); with `LLAMA_PAGER_BUDGET_MB`, split the budget (`plan_budget`); start the worker threads. llama.cpp then points every tensor into the region, without reading anything.
 
@@ -143,7 +164,7 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 - **Before every limited run:** `sync; echo 3 > /proc/sys/vm/drop_caches` (sudo). Otherwise the model stays cached and charged to another cgroup, and the limit doesn't bite.
 - **Measure:** time per token from llama.cpp's ` eval time` line; disk reads from `pgpgin` in `/proc/vmstat` before and after; peak memory with `/usr/bin/time -v`; output compared with `cmp` against the unlimited unmodified run.
 - **Run detached:** start scripts with `nohup ./script.sh > log 2>&1 &` so a dropped SSH connection can't kill them, and alternate the settings within each round. A complete working example: `results/a3_ahead/a3.sh`.
-- **Save:** one folder per experiment in `results/` with all `out_*` and `err_*` files, the script, the log, a copy of the `llama-pager.h` used, and a `summary.txt`; add a row to `results/README.md`. Copy logs off VCL as soon as a run ends.
+- **Save:** one folder per experiment in `results/` with all `out_*` and `err_*` files, the script, the log, copies of both `llama-pager.h` and `llama-pager.cpp` used, and a `summary.txt`; add a row to `results/README.md`. Copy logs off VCL as soon as a run ends.
 - Commit after each step; the commit messages in `git log` show the style we use.
 
 ## 6. Pitfalls we hit
@@ -164,8 +185,9 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 
 **What to do next is at the top of `PLAN.md`.** `NEXT_TASKS.md` has each task's detail and current status. In short:
 
-1. **The report** (T10), due November 10. The findings are in `results.md`, every experiment in `results/README.md`, and the figures in `results/charts/` (`python3 scripts/make_charts.py` remakes them). The report must state the limits listed in `PLAN.md`.
-2. **Cut for the deadline** (D-68): the hints baseline (T5), the fix for ranges read twice (T4, O-12), and the settings experiments (T7). `token_embd` on demand (T2) wasn't needed for the goal.
+0. **Finish the queue on VCL-6** (section 1b), then summarize E15, E17-E19 and add them to the deck.
+1. **The report** (T10). The findings are in `results.md`, every experiment in `results/README.md`, and the figures in `results/charts/` (`python3 scripts/make_charts.py` remakes them). The report must state the limits listed in `PLAN.md`.
+2. **Cut for the deadline** (D-68), now partly done: the hints baseline (T5) is built and measured (D-73, E14); placement of pinned layers (part of T7) is E18. Still open: the fix for ranges read twice (T4, O-12), the buffer and read-size sweeps (rest of T7), `token_embd` on demand (T2).
 3. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, a known race, robustness. (Huge pages, P6, were done: no gain, D-69.)
 
 ## 8. Where things are
@@ -176,8 +198,9 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 | `PLAN.md` | current status, next steps, and the 4-day plan |
 | `NEXT_TASKS.md` | open problems and next tasks, in detail, with their status |
 | `README.md` | overview, reproduce steps, pager settings |
-| `pager/llama-pager.h` | the pager |
-| `pager/apply_pager_patch.py` | hooks it into llama.cpp's `llama-mmap.cpp` |
+| `pager/llama-pager.h` | public API declarations |
+| `pager/llama-pager.cpp` | pager implementation and non-Linux stubs |
+| `pager/apply_pager_patch.py` | installs both files and patches llama.cpp's mmap and CMake integration |
 | `scripts/run_grid.sh`, `scripts/collect.py` | run the experiment grid and summarize it |
 | `scripts/make_charts.py` | makes the report charts in `results/charts/` |
 | `setup.sh` | sets up a fresh VCL machine |

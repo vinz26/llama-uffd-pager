@@ -1,0 +1,45 @@
+vclvm176-216.vcl.ncsu.edu
+6.8.0-149-generic
+Tue Nov 17 18:48:28 EST 2026
+18:48:41 3b_short_ref exit=0 prompt_tokens=16 bytes=709 eval="75.58 ms per token" output=IDENTICAL earlier_ref=SAME
+18:49:37 3b_short_p50 exit=0 prompt_tokens=16 bytes=709 eval="423.64 ms per token" output=IDENTICAL earlier_ref=SAME
+18:50:48 3b_short_p25 exit=0 prompt_tokens=16 bytes=709 eval="532.59 ms per token" output=IDENTICAL earlier_ref=SAME
+18:52:04 3b_short_s50 exit=0 prompt_tokens=16 bytes=709 eval="569.43 ms per token" output=IDENTICAL earlier_ref=SAME
+18:52:16 3b_long3_ref exit=0 prompt_tokens=150 bytes=1403 eval="69.33 ms per token" output=IDENTICAL earlier_ref=SAME
+18:53:14 3b_long3_p50 exit=0 prompt_tokens=150 bytes=1403 eval="407.49 ms per token" output=IDENTICAL earlier_ref=SAME
+18:54:27 3b_long3_p25 exit=0 prompt_tokens=150 bytes=1403 eval="531.31 ms per token" output=IDENTICAL earlier_ref=SAME
+18:55:47 3b_long3_s50 exit=0 prompt_tokens=150 bytes=1403 eval="586.22 ms per token" output=IDENTICAL earlier_ref=SAME
+18:55:58 3b_code_ref exit=0 prompt_tokens=19 bytes=597 eval="68.51 ms per token" output=IDENTICAL earlier_ref=SAME
+18:56:54 3b_code_p50 exit=0 prompt_tokens=19 bytes=597 eval="415.87 ms per token" output=IDENTICAL earlier_ref=SAME
+18:58:07 3b_code_p25 exit=0 prompt_tokens=19 bytes=597 eval="554.48 ms per token" output=IDENTICAL earlier_ref=SAME
+18:59:23 3b_code_s50 exit=0 prompt_tokens=19 bytes=597 eval="568.76 ms per token" output=IDENTICAL earlier_ref=SAME
+18:59:33 3b_list_ref exit=0 prompt_tokens=17 bytes=725 eval="64.76 ms per token" output=IDENTICAL earlier_ref=SAME
+19:00:29 3b_list_p50 exit=0 prompt_tokens=17 bytes=725 eval="418.59 ms per token" output=IDENTICAL earlier_ref=SAME
+19:01:42 3b_list_p25 exit=0 prompt_tokens=17 bytes=725 eval="549.53 ms per token" output=IDENTICAL earlier_ref=SAME
+19:02:58 3b_list_s50 exit=0 prompt_tokens=17 bytes=725 eval="560.21 ms per token" output=IDENTICAL earlier_ref=SAME
+19:03:13 3b_long10_ref exit=0 prompt_tokens=244 bytes=1806 eval="74.46 ms per token" output=IDENTICAL earlier_ref=SAME
+19:04:14 3b_long10_p50 exit=0 prompt_tokens=244 bytes=1806 eval="418.60 ms per token" output=IDENTICAL earlier_ref=SAME
+19:05:31 3b_long10_p25 exit=0 prompt_tokens=244 bytes=1806 eval="544.67 ms per token" output=IDENTICAL earlier_ref=SAME
+19:06:55 3b_long10_s50 exit=0 prompt_tokens=244 bytes=1806 eval="580.22 ms per token" output=IDENTICAL earlier_ref=SAME
+19:07:18 8b_short_ref exit=0 prompt_tokens=16 bytes=676 eval="149.96 ms per token" output=IDENTICAL earlier_ref=SAME
+19:09:18 8b_short_p50 exit=0 prompt_tokens=16 bytes=676 eval="901.63 ms per token" output=IDENTICAL earlier_ref=SAME
+19:11:54 8b_short_p25 exit=0 prompt_tokens=16 bytes=676 eval="1191.74 ms per token" output=IDENTICAL earlier_ref=SAME
+19:14:40 8b_short_s50 exit=0 prompt_tokens=16 bytes=676 eval="1239.19 ms per token" output=IDENTICAL earlier_ref=SAME
+19:15:06 8b_long3_ref exit=0 prompt_tokens=150 bytes=1444 eval="145.64 ms per token" output=IDENTICAL earlier_ref=SAME
+19:17:10 8b_long3_p50 exit=0 prompt_tokens=150 bytes=1444 eval="906.68 ms per token" output=IDENTICAL earlier_ref=SAME
+19:19:57 8b_long3_p25 exit=0 prompt_tokens=150 bytes=1444 eval="1226.61 ms per token" output=IDENTICAL earlier_ref=SAME
+19:22:51 8b_long3_s50 exit=0 prompt_tokens=150 bytes=1444 eval="1263.23 ms per token" output=IDENTICAL earlier_ref=SAME
+19:23:13 8b_code_ref exit=0 prompt_tokens=19 bytes=597 eval="141.40 ms per token" output=IDENTICAL earlier_ref=SAME
+19:25:06 8b_code_p50 exit=0 prompt_tokens=19 bytes=597 eval="855.42 ms per token" output=IDENTICAL earlier_ref=SAME
+19:27:52 8b_code_p25 exit=0 prompt_tokens=19 bytes=597 eval="1274.27 ms per token" output=IDENTICAL earlier_ref=SAME
+19:30:42 8b_code_s50 exit=0 prompt_tokens=19 bytes=597 eval="1272.25 ms per token" output=IDENTICAL earlier_ref=SAME
+19:31:05 8b_list_ref exit=0 prompt_tokens=17 bytes=714 eval="147.32 ms per token" output=IDENTICAL earlier_ref=SAME
+19:33:01 8b_list_p50 exit=0 prompt_tokens=17 bytes=714 eval="875.28 ms per token" output=IDENTICAL earlier_ref=SAME
+19:35:43 8b_list_p25 exit=0 prompt_tokens=17 bytes=714 eval="1239.88 ms per token" output=IDENTICAL earlier_ref=SAME
+19:38:30 8b_list_s50 exit=0 prompt_tokens=17 bytes=714 eval="1255.55 ms per token" output=IDENTICAL earlier_ref=SAME
+19:39:00 8b_long10_ref exit=0 prompt_tokens=244 bytes=1759 eval="148.13 ms per token" output=IDENTICAL earlier_ref=SAME
+19:41:12 8b_long10_p50 exit=0 prompt_tokens=244 bytes=1759 eval="902.93 ms per token" output=IDENTICAL earlier_ref=SAME
+19:44:12 8b_long10_p25 exit=0 prompt_tokens=244 bytes=1759 eval="1272.49 ms per token" output=IDENTICAL earlier_ref=SAME
+19:47:25 8b_long10_s50 exit=0 prompt_tokens=244 bytes=1759 eval="1344.70 ms per token" output=IDENTICAL earlier_ref=SAME
+Tue Nov 17 19:47:25 EST 2026
+ALL DONE

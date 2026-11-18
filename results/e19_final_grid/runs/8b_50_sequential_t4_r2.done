@@ -1,0 +1,1 @@
+22:45:48 8b_50_sequential_t4_r2 exit=0 seconds=63 read_MB=103830 swapin=0 swapout=0 eval="1249.11 ms per token" output=IDENTICAL peak_KB=2579048 memory_limit=2525M budget_mb=2346

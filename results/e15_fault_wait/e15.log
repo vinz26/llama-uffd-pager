@@ -1,0 +1,26 @@
+vclvm176-216.vcl.ncsu.edu
+6.8.0-149-generic
+bpftrace v0.20.2
+Tue Nov 17 19:47:25 EST 2026
+19:49:17 8b_normal_t4_r1 exit=0 wall_s=110.2 eval="2309.04 ms per token" output=IDENTICAL fault_wait_s=368.4 faults=7234078
+19:50:14 8b_stream_t3_r1 exit=0 wall_s=55.5 eval="1082.09 ms per token" output=IDENTICAL fault_wait_s=115.4 faults=4276306
+19:50:58 8b_pager_t4_r1 exit=0 wall_s=42.2 eval="868.24 ms per token" output=IDENTICAL fault_wait_s=35.9 faults=74832
+19:51:38 8b_pager_t3_r1 exit=0 wall_s=38.4 eval="784.29 ms per token" output=IDENTICAL fault_wait_s=37.3 faults=77051
+19:52:43 8b_sequential_t4_r1 exit=0 wall_s=63.5 eval="1288.27 ms per token" output=IDENTICAL fault_wait_s=198.6 faults=3379664
+19:53:56 3b_normal_t4_r1 exit=0 wall_s=71.1 eval="1052.40 ms per token" output=IDENTICAL fault_wait_s=238.3 faults=4976994
+19:54:25 3b_pager_t4_r1 exit=0 wall_s=27.9 eval="406.33 ms per token" output=IDENTICAL fault_wait_s=14.0 faults=59390
+19:55:06 3b_sequential_t4_r1 exit=0 wall_s=39.3 eval="568.47 ms per token" output=IDENTICAL fault_wait_s=117.9 faults=2472492
+19:55:32 3b_pager_t3_r1 exit=0 wall_s=24.2 eval="345.59 ms per token" output=IDENTICAL fault_wait_s=19.4 faults=62153
+19:56:08 3b_stream_t3_r1 exit=0 wall_s=34.7 eval="492.69 ms per token" output=IDENTICAL fault_wait_s=71.8 faults=2523000
+19:57:08 8b_stream_t3_r2 exit=0 wall_s=58.7 eval="1171.77 ms per token" output=IDENTICAL fault_wait_s=126.2 faults=4315337
+19:57:49 8b_pager_t3_r2 exit=0 wall_s=39.2 eval="807.28 ms per token" output=IDENTICAL fault_wait_s=42.5 faults=72747
+20:00:01 8b_normal_t4_r2 exit=0 wall_s=130.7 eval="2752.77 ms per token" output=IDENTICAL fault_wait_s=450.6 faults=7264371
+20:01:03 8b_sequential_t4_r2 exit=0 wall_s=60.3 eval="1231.75 ms per token" output=IDENTICAL fault_wait_s=182.4 faults=3374825
+20:01:49 8b_pager_t4_r2 exit=0 wall_s=44.3 eval="918.81 ms per token" output=IDENTICAL fault_wait_s=37.9 faults=72458
+20:02:13 3b_pager_t3_r2 exit=0 wall_s=22.4 eval="323.29 ms per token" output=IDENTICAL fault_wait_s=16.5 faults=61365
+20:02:54 3b_sequential_t4_r2 exit=0 wall_s=39.8 eval="578.41 ms per token" output=IDENTICAL fault_wait_s=123.5 faults=2479838
+20:03:32 3b_stream_t3_r2 exit=0 wall_s=36.8 eval="521.09 ms per token" output=IDENTICAL fault_wait_s=78.0 faults=2549533
+20:04:03 3b_pager_t4_r2 exit=0 wall_s=29.2 eval="420.77 ms per token" output=IDENTICAL fault_wait_s=15.5 faults=60035
+20:05:23 3b_normal_t4_r2 exit=0 wall_s=78.7 eval="1170.70 ms per token" output=IDENTICAL fault_wait_s=267.7 faults=4995056
+Tue Nov 17 20:05:23 EST 2026
+ALL DONE

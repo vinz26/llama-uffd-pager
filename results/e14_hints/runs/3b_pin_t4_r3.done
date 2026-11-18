@@ -1,0 +1,1 @@
+17:28:01 3b_pin_t4_r3 exit=0 seconds=47 read_MB=78067 eval="683.79 ms per token" output=IDENTICAL peak_KB=1154396 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 

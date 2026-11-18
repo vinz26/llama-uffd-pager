@@ -1,0 +1,66 @@
+vclvm176-216.vcl.ncsu.edu
+6.8.0-149-generic
+4
+Tue Nov 17 16:16:13 EST 2026
+16:17:13 8b_stream_t4_r1 exit=0 seconds=60 read_MB=132655 eval="1194.25 ms per token" output=IDENTICAL peak_KB=2578916 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:19:01 8b_cb_t4_r1 exit=0 seconds=108 read_MB=207465 eval="2230.18 ms per token" output=IDENTICAL peak_KB=2578924 failed calls: 0 
+16:19:47 8b_pager_t4_r1 exit=0 seconds=45 read_MB=134294 eval="939.46 ms per token" output=IDENTICAL peak_KB=2187596 
+16:20:23 8b_pager_t3_r1 exit=0 seconds=36 read_MB=138068 eval="747.74 ms per token" output=IDENTICAL peak_KB=2187420 
+16:21:37 8b_pin_t4_r1 exit=0 seconds=74 read_MB=133129 eval="1476.80 ms per token" output=IDENTICAL peak_KB=2579044 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:22:33 8b_sequential_t4_r1 exit=0 seconds=55 read_MB=103844 eval="1126.49 ms per token" output=IDENTICAL peak_KB=2578972 failed calls: 0 
+16:24:23 8b_normal_t4_r1 exit=0 seconds=110 read_MB=207482 eval="2287.84 ms per token" output=IDENTICAL peak_KB=2578588 
+16:25:51 8b_pin_t3_r1 exit=0 seconds=87 read_MB=133130 eval="1786.40 ms per token" output=IDENTICAL peak_KB=2579052 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:31:11 8b_random_t4_r1 exit=0 seconds=320 read_MB=103545 eval="6858.64 ms per token" output=IDENTICAL peak_KB=2579044 failed calls: 0 
+16:32:08 8b_stream_t3_r1 exit=0 seconds=57 read_MB=132673 eval="1136.26 ms per token" output=IDENTICAL peak_KB=2579052 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:33:02 8b_stream_t3_r2 exit=0 seconds=54 read_MB=132656 eval="1062.66 ms per token" output=IDENTICAL peak_KB=2578612 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:34:53 8b_cb_t4_r2 exit=0 seconds=111 read_MB=207460 eval="2291.07 ms per token" output=IDENTICAL peak_KB=2579048 failed calls: 0 
+16:40:20 8b_random_t4_r2 exit=0 seconds=327 read_MB=103548 eval="7038.01 ms per token" output=IDENTICAL peak_KB=2578920 failed calls: 0 
+16:42:18 8b_normal_t4_r2 exit=0 seconds=118 read_MB=207498 eval="2476.14 ms per token" output=IDENTICAL peak_KB=2578868 
+16:43:17 8b_stream_t4_r2 exit=0 seconds=58 read_MB=132656 eval="1168.10 ms per token" output=IDENTICAL peak_KB=2579044 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:44:33 8b_pin_t4_r2 exit=0 seconds=75 read_MB=133133 eval="1512.23 ms per token" output=IDENTICAL peak_KB=2578988 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:45:16 8b_pager_t4_r2 exit=0 seconds=43 read_MB=134972 eval="886.43 ms per token" output=IDENTICAL peak_KB=2187516 
+16:45:53 8b_pager_t3_r2 exit=0 seconds=37 read_MB=140037 eval="773.10 ms per token" output=IDENTICAL peak_KB=2187388 
+16:46:52 8b_sequential_t4_r2 exit=0 seconds=59 read_MB=103820 eval="1182.88 ms per token" output=IDENTICAL peak_KB=2578924 failed calls: 0 
+16:48:23 8b_pin_t3_r2 exit=0 seconds=90 read_MB=133128 eval="1868.51 ms per token" output=IDENTICAL peak_KB=2578924 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:49:54 8b_pin_t3_r3 exit=0 seconds=90 read_MB=133130 eval="1842.55 ms per token" output=IDENTICAL peak_KB=2579048 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:50:53 8b_sequential_t4_r3 exit=0 seconds=59 read_MB=103823 eval="1204.28 ms per token" output=IDENTICAL peak_KB=2579048 failed calls: 0 
+16:51:30 8b_pager_t3_r3 exit=0 seconds=37 read_MB=137074 eval="760.35 ms per token" output=IDENTICAL peak_KB=2187476 
+16:52:32 8b_stream_t4_r3 exit=0 seconds=61 read_MB=132657 eval="1217.22 ms per token" output=IDENTICAL peak_KB=2579024 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:53:45 8b_pin_t4_r3 exit=0 seconds=73 read_MB=133135 eval="1461.63 ms per token" output=IDENTICAL peak_KB=2579048 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+16:55:39 8b_cb_t4_r3 exit=0 seconds=113 read_MB=207461 eval="2360.24 ms per token" output=IDENTICAL peak_KB=2579048 failed calls: 0 
+17:01:00 8b_random_t4_r3 exit=0 seconds=321 read_MB=103538 eval="6900.10 ms per token" output=IDENTICAL peak_KB=2579044 failed calls: 0 
+17:01:46 8b_pager_t4_r3 exit=0 seconds=46 read_MB=133829 eval="917.20 ms per token" output=IDENTICAL peak_KB=2187656 
+17:03:37 8b_normal_t4_r3 exit=0 seconds=111 read_MB=207476 eval="2297.22 ms per token" output=IDENTICAL peak_KB=2579052 
+17:04:33 8b_stream_t3_r3 exit=0 seconds=56 read_MB=132655 eval="1087.86 ms per token" output=IDENTICAL peak_KB=2579048 locked 1925.1 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:05:09 3b_stream_t3_r1 exit=0 seconds=36 read_MB=77573 eval="512.52 ms per token" output=IDENTICAL peak_KB=1154524 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:06:09 3b_pin_t3_r1 exit=0 seconds=60 read_MB=78073 eval="878.35 ms per token" output=IDENTICAL peak_KB=1154392 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:10:02 3b_random_t4_r1 exit=0 seconds=233 read_MB=69492 eval="3549.67 ms per token" output=IDENTICAL peak_KB=1154780 failed calls: 0 
+17:11:14 3b_cb_t4_r1 exit=0 seconds=72 read_MB=126672 eval="1069.19 ms per token" output=IDENTICAL peak_KB=1154524 failed calls: 0 
+17:11:52 3b_sequential_t4_r1 exit=0 seconds=37 read_MB=69613 eval="542.46 ms per token" output=IDENTICAL peak_KB=1154368 failed calls: 0 
+17:12:20 3b_pager_t4_r1 exit=0 seconds=27 read_MB=76747 eval="406.18 ms per token" output=IDENTICAL peak_KB=1074448 
+17:13:28 3b_normal_t4_r1 exit=0 seconds=68 read_MB=126660 eval="995.08 ms per token" output=IDENTICAL peak_KB=1154516 
+17:14:17 3b_pin_t4_r1 exit=0 seconds=49 read_MB=78071 eval="708.78 ms per token" output=IDENTICAL peak_KB=1154520 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:14:57 3b_stream_t4_r1 exit=0 seconds=40 read_MB=77573 eval="568.47 ms per token" output=IDENTICAL peak_KB=1154520 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:15:21 3b_pager_t3_r1 exit=0 seconds=24 read_MB=78014 eval="346.44 ms per token" output=IDENTICAL peak_KB=1074500 
+17:16:01 3b_stream_t4_r2 exit=0 seconds=40 read_MB=77575 eval="570.99 ms per token" output=IDENTICAL peak_KB=1154520 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:17:16 3b_cb_t4_r2 exit=0 seconds=75 read_MB=126803 eval="1108.86 ms per token" output=IDENTICAL peak_KB=1154520 failed calls: 0 
+17:18:13 3b_pin_t3_r2 exit=0 seconds=57 read_MB=78071 eval="839.47 ms per token" output=IDENTICAL peak_KB=1154520 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:18:37 3b_pager_t3_r2 exit=0 seconds=23 read_MB=77831 eval="335.93 ms per token" output=IDENTICAL peak_KB=1074256 
+17:19:15 3b_sequential_t4_r2 exit=0 seconds=38 read_MB=69612 eval="539.73 ms per token" output=IDENTICAL peak_KB=1154392 failed calls: 0 
+17:19:44 3b_pager_t4_r2 exit=0 seconds=29 read_MB=76664 eval="405.35 ms per token" output=IDENTICAL peak_KB=1074420 
+17:23:22 3b_random_t4_r2 exit=0 seconds=218 read_MB=69507 eval="3333.97 ms per token" output=IDENTICAL peak_KB=1154224 failed calls: 0 
+17:24:35 3b_normal_t4_r2 exit=0 seconds=73 read_MB=126698 eval="1059.66 ms per token" output=IDENTICAL peak_KB=1154776 
+17:25:29 3b_pin_t4_r2 exit=0 seconds=54 read_MB=78066 eval="780.41 ms per token" output=IDENTICAL peak_KB=1154524 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:26:09 3b_stream_t3_r2 exit=0 seconds=40 read_MB=77574 eval="549.93 ms per token" output=IDENTICAL peak_KB=1154392 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:26:38 3b_pager_t4_r3 exit=0 seconds=29 read_MB=77025 eval="425.82 ms per token" output=IDENTICAL peak_KB=1074432 
+17:27:14 3b_stream_t3_r3 exit=0 seconds=36 read_MB=77574 eval="511.06 ms per token" output=IDENTICAL peak_KB=1154520 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:28:01 3b_pin_t4_r3 exit=0 seconds=47 read_MB=78067 eval="683.79 ms per token" output=IDENTICAL peak_KB=1154396 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:31:40 3b_random_t4_r3 exit=0 seconds=218 read_MB=69511 eval="3326.01 ms per token" output=IDENTICAL peak_KB=1154520 failed calls: 0 
+17:32:36 3b_pin_t3_r3 exit=0 seconds=56 read_MB=78072 eval="813.18 ms per token" output=IDENTICAL peak_KB=1154264 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:33:18 3b_stream_t4_r3 exit=0 seconds=42 read_MB=77575 eval="602.31 ms per token" output=IDENTICAL peak_KB=1154512 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 
+17:33:41 3b_pager_t3_r3 exit=0 seconds=23 read_MB=77740 eval="332.82 ms per token" output=IDENTICAL peak_KB=1074324 
+17:34:21 3b_sequential_t4_r3 exit=0 seconds=40 read_MB=69607 eval="585.21 ms per token" output=IDENTICAL peak_KB=1154520 failed calls: 0 
+17:35:40 3b_cb_t4_r3 exit=0 seconds=78 read_MB=126739 eval="1165.87 ms per token" output=IDENTICAL peak_KB=1154520 failed calls: 0 
+17:37:02 3b_normal_t4_r3 exit=0 seconds=82 read_MB=126709 eval="1223.61 ms per token" output=IDENTICAL peak_KB=1154520 
+Tue Nov 17 17:37:02 EST 2026
+ALL DONE

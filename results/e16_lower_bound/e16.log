@@ -1,0 +1,29 @@
+vclvm176-216.vcl.ncsu.edu
+6.8.0-149-generic
+fio-3.36
+Tue Nov 17 18:44:22 EST 2026
+18:44:42 fio direct_1job: 14516 MB/s
+18:45:03 fio direct_3jobs: 24988 MB/s
+18:45:23 fio buffered_1job: 1916 MB/s
+18:45:30 3b_t4_r1 exit=0 eval="67.55 ms per token"
+18:45:38 3b_t3_r1 exit=0 eval="86.73 ms per token"
+18:45:47 8b_t4_r1 exit=0 eval="141.51 ms per token"
+18:45:59 8b_t3_r1 exit=0 eval="177.25 ms per token"
+18:46:09 8b_t4_r2 exit=0 eval="159.59 ms per token"
+18:46:16 3b_t4_r2 exit=0 eval="67.55 ms per token"
+18:46:29 8b_t3_r2 exit=0 eval="206.14 ms per token"
+18:46:37 3b_t3_r2 exit=0 eval="87.69 ms per token"
+18:46:43 3b_t4_r3 exit=0 eval="76.29 ms per token"
+18:46:52 3b_t3_r3 exit=0 eval="94.48 ms per token"
+18:47:02 8b_t4_r3 exit=0 eval="139.70 ms per token"
+18:47:13 8b_t3_r3 exit=0 eval="176.47 ms per token"
+18:47:23 8b_t4_r4 exit=0 eval="143.89 ms per token"
+18:47:31 3b_t3_r4 exit=0 eval="82.47 ms per token"
+18:47:43 8b_t3_r4 exit=0 eval="202.48 ms per token"
+18:47:49 3b_t4_r4 exit=0 eval="62.73 ms per token"
+18:47:57 3b_t3_r5 exit=0 eval="81.30 ms per token"
+18:48:05 3b_t4_r5 exit=0 eval="90.35 ms per token"
+18:48:15 8b_t4_r5 exit=0 eval="157.67 ms per token"
+18:48:28 8b_t3_r5 exit=0 eval="207.68 ms per token"
+Tue Nov 17 18:48:28 EST 2026
+ALL DONE

@@ -1,0 +1,50 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.004.373 I llama_completion: llama backend init
+0.00.004.390 I llama_completion: load the model and apply lora adapter, if any
+0.02.734.071 I cmn          init: llama threadpool init, n_threads = 4
+0.02.986.132 I 
+0.02.986.260 I system_info: n_threads = 4 (n_threads_batch = 4) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.02.986.269 I 
+0.02.986.444 I sampler seed: 4294967295
+0.02.986.459 I sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.02.986.466 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.02.986.467 I generate: n_ctx = 512, n_batch = 64, n_predict = 128, n_keep = 1
+0.02.986.467 I 
+0.25.722.157 I common_perf_print:    sampling time =      43.15 ms
+0.25.722.179 I common_perf_print:    samplers time =      12.58 ms /   278 tokens
+0.25.722.193 I common_perf_print:        load time =    2319.56 ms
+0.25.722.205 I common_perf_print: prompt eval time =    4187.46 ms /   150 tokens (   27.92 ms per token,    35.82 tokens per second)
+0.25.722.217 I common_perf_print:        eval time =   18495.77 ms /   127 runs   (  145.64 ms per token,     6.87 tokens per second)
+0.25.722.228 I common_perf_print:       total time =   22736.07 ms /   277 tokens
+0.25.722.239 I common_perf_print: unaccounted time =       9.69 ms /   0.0 %      (total - sampling - prompt eval - eval) / (total)
+0.25.722.249 I common_perf_print:    graphs reused =        126
+0.25.722.260 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+	Command being timed: "/home/sbangal6/llama.cpp/build/bin/llama-completion -m /home/sbangal6/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 128 -b 64 -p An operating system manages the memory of a computer on behalf of every running program. Each program sees its own private address space, and the kernel maps the pages of that space onto physical memory when they are first touched. When physical memory runs short, the kernel chooses pages to remove, writing changed pages to a swap device and simply dropping unchanged pages that can be read from a file again. Most kernels approximate the least recently used policy, which works well when recent use predicts future use. It works poorly when a program repeatedly reads a large region in order and the region is larger than memory, because the page removed is often the page needed soon. Describe one way a program could use its knowledge of its own access pattern to do better than this policy."
+	User time (seconds): 92.69
+	System time (seconds): 1.98
+	Percent of CPU this job got: 365%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:25.89
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4959792
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 98
+	Minor (reclaiming a frame) page faults: 140228
+	Voluntary context switches: 8592
+	Involuntary context switches: 6554
+	Swaps: 0
+	File system inputs: 9635960
+	File system outputs: 56
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

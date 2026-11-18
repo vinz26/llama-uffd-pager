@@ -1,0 +1,12 @@
+E13 3b_l75_none_trace: model 3b, 28 layers; times from the start of the run
+pages read in: 8,561,759 (32.7 GiB) = 17.4 x the weights
+pages evicted: 8,186,366 (31.2 GiB)
+times each layer was read in (layer 0 first): 16.8 17.3 17.0 17.4 16.9 17.0 16.8 16.9 17.0 17.4 17.7 18.0 18.0 18.3 18.0 18.0 17.7 18.0 17.9 17.4 16.4 17.0 17.0 17.3 16.7 17.3 16.7 17.2
+times the non-layer tensors were read in: 18.0
+layers read only once (stayed in memory after the first pass): 0 []
+layer re-reads analysed: 460 (each layer, every pass after its first read)
+share of the layer evicted since its previous read: median 100%, 10th percentile 98%
+time between 90% of that eviction and the re-read: median 250 ms (10th-90th percentile 200-300 ms)
+time between two reads of the same layer (about one token): median 1400 ms
+eviction order vs read order (Spearman rank correlation over all re-reads): 1.000 (1 = evicted exactly in the order read, oldest first, so the layer needed soonest goes first)
+resolution: 50 ms x 2 MiB buckets

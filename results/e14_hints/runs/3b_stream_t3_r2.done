@@ -1,0 +1,1 @@
+17:26:09 3b_stream_t3_r2 exit=0 seconds=40 read_MB=77574 eval="549.93 ms per token" output=IDENTICAL peak_KB=1154392 locked 761.4 MB (non-layer tensors and pinned layers) failed calls: 0 

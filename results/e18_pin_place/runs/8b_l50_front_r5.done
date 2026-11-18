@@ -1,0 +1,1 @@
+20:27:05 8b_l50_front_r5 exit=0 read_MB=141456 eval="806.38 ms per token" output=IDENTICAL plan="pinned 10 of 32 layers (1247.7 MB): 0 1 2 3 4 5 6 7 8 9"

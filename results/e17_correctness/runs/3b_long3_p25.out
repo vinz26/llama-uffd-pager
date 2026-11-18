@@ -1,0 +1,7 @@
+An operating system manages the memory of a computer on behalf of every running program. Each program sees its own private address space, and the kernel maps the pages of that space onto physical memory when they are first touched. When physical memory runs short, the kernel chooses pages to remove, writing changed pages to a swap device and simply dropping unchanged pages that can be read from a file again. Most kernels approximate the least recently used policy, which works well when recent use predicts future use. It works poorly when a program repeatedly reads a large region in order and the region is larger than memory, because the page removed is often the page needed soon. Describe one way a program could use its knowledge of its own access pattern to do better than this policy.  (Note: This is a very hard problem, and there is no one "right" answer.  The program could use a variety of techniques, such as caching, to improve its performance.)
+## Step 1: Understand the problem
+The problem is asking us to describe a way a program could use its knowledge of its own access pattern to improve its performance when physical memory runs short. The current policy of the kernel is to remove the least recently used page, which works well when recent use predicts future use, but poorly when a program repeatedly reads a large region in order.
+
+## Step 2: Identify the key challenge
+The
+

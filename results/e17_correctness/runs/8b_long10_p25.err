@@ -1,0 +1,55 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.003.434 I llama_completion: llama backend init
+0.00.003.446 I llama_completion: load the model and apply lora adapter, if any
+[pager] on: region 4692 MB, chunk 8192 KB, O_DIRECT reads, 3 workers
+[pager] layer map: 32 layers (117.0-132.5 MB each), NOT in file order, 2 split (34 pieces), 36 pages shared between neighbours; 4 other tensors, 692.8 MB
+[pager] budget 1173 MB: other tensors 692.8 MB, buffer 2 x 132.5 MB, pinned 1 of 32 layers (132.5 MB): 16
+[pager] loading ahead: on, with tripwires
+0.00.811.259 I cmn          init: llama threadpool init, n_threads = 4
+0.02.337.641 I 
+0.02.337.759 I system_info: n_threads = 4 (n_threads_batch = 4) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.02.337.764 I 
+0.02.338.079 I sampler seed: 4294967295
+0.02.338.094 I sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.02.338.104 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.02.338.105 I generate: n_ctx = 512, n_batch = 32, n_predict = 128, n_keep = 1
+0.02.338.105 I 
+2.59.226.661 I common_perf_print:    sampling time =      65.37 ms
+2.59.226.663 I common_perf_print:    samplers time =      20.97 ms /   372 tokens
+2.59.226.667 I common_perf_print:        load time =    1828.15 ms
+2.59.226.669 I common_perf_print: prompt eval time =   15194.86 ms /   244 tokens (   62.27 ms per token,    16.06 tokens per second)
+2.59.226.670 I common_perf_print:        eval time =  161606.58 ms /   127 runs   ( 1272.49 ms per token,     0.79 tokens per second)
+2.59.226.671 I common_perf_print:       total time =  176889.03 ms /   371 tokens
+2.59.226.672 I common_perf_print: unaccounted time =      22.23 ms /   0.0 %      (total - sampling - prompt eval - eval) / (total)
+2.59.226.673 I common_perf_print:    graphs reused =        131
+2.59.226.673 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+[pager] faults served: 30092, MB installed: 525716, layers evicted: 4215, joined a load in progress: 20009, MB loaded ahead: 524933, tripwire faults: 5259
+	Command being timed: "/home/sbangal6/llama.cpp/build/bin/llama-completion -m /home/sbangal6/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 128 -b 32 -p A file system turns a disk, which only knows how to read and write numbered blocks, into the named files and folders that people use every day. To do this it keeps several kinds of records on the disk itself. A superblock describes the whole file system: its size, the size of its blocks, and where the other records begin. A table of inodes describes each file: its owner, its permissions, its size, the times it was changed, and the list of blocks that hold its contents. Folders are files too, holding pairs of names and inode numbers. A bitmap or a free list records which blocks are still unused. Because a crash can stop the computer in the middle of an update, leaving these records in disagreement, many file systems keep a journal. Before changing the records in place, the file system writes a description of the change to the journal, and after a crash it replays or discards the unfinished entries. Caches in memory hold recently used blocks, so that repeated reads do not go to the disk, and changes are written back later in larger groups. Explain why writing the journal first makes recovery after a crash possible, and what the cost of this approach is."
+	User time (seconds): 369.26
+	System time (seconds): 229.53
+	Percent of CPU this job got: 333%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:59.35
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1116708
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 94
+	Minor (reclaiming a frame) page faults: 113992
+	Voluntary context switches: 138168
+	Involuntary context switches: 131513
+	Swaps: 0
+	File system inputs: 1153765416
+	File system outputs: 264
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

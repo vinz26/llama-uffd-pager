@@ -1,0 +1,40 @@
+E14: hints baseline (D-73) vs unmodified vs pager, 50% limit, 3 shuffled rounds, "Hello", 64 tokens
+Machine: VCL-6 vclvm176-216, 2026-11-17 16:16-17:37 EST. Code: llama-pager.{h,cpp} in this folder.
+All runs via sudo systemd-run --uid, MemoryMax 1128M (3B) / 2525M (8B), MemorySwapMax=0, LimitMEMLOCK=infinity.
+ms per token, mean +- sd; GB read per run; speedup over unmodified -t 4
+
+  8b normal     -t 4:  2353.7 +- 106.1  read  202.6 GB  1.00x  outputs ['IDENTICAL'] n=3
+  8b cb         -t 4:  2293.8 +-  65.1  read  202.6 GB  1.03x  outputs ['IDENTICAL'] n=3
+  8b random     -t 4:  6932.2 +-  93.9  read  101.1 GB  0.34x  outputs ['IDENTICAL'] n=3
+  8b sequential -t 4:  1171.2 +-  40.2  read  101.4 GB  2.01x  outputs ['IDENTICAL'] n=3
+  8b pin        -t 4:  1483.6 +-  26.0  read  130.0 GB  1.59x  outputs ['IDENTICAL'] n=3
+  8b pin        -t 3:  1832.5 +-  42.0  read  130.0 GB  1.28x  outputs ['IDENTICAL'] n=3
+  8b stream     -t 4:  1193.2 +-  24.6  read  129.5 GB  1.97x  outputs ['IDENTICAL'] n=3
+  8b stream     -t 3:  1095.6 +-  37.4  read  129.6 GB  2.15x  outputs ['IDENTICAL'] n=3
+  8b pager      -t 4:   914.4 +-  26.6  read  131.2 GB  2.57x  outputs ['IDENTICAL'] n=3
+  8b pager      -t 3:   760.4 +-  12.7  read  135.1 GB  3.10x  outputs ['IDENTICAL'] n=3
+  8b pager -t 3 vs the best hint (stream -t 3): 1.44x faster
+
+  3b normal     -t 4:  1092.8 +- 117.8  read  123.7 GB  1.00x  outputs ['IDENTICAL'] n=3
+  3b cb         -t 4:  1114.6 +-  48.6  read  123.8 GB  0.98x  outputs ['IDENTICAL'] n=3
+  3b random     -t 4:  3403.2 +- 126.9  read   67.9 GB  0.32x  outputs ['IDENTICAL'] n=3
+  3b sequential -t 4:   555.8 +-  25.5  read   68.0 GB  1.97x  outputs ['IDENTICAL'] n=3
+  3b pin        -t 4:   724.3 +-  50.2  read   76.2 GB  1.51x  outputs ['IDENTICAL'] n=3
+  3b pin        -t 3:   843.7 +-  32.8  read   76.2 GB  1.30x  outputs ['IDENTICAL'] n=3
+  3b stream     -t 4:   580.6 +-  18.9  read   75.8 GB  1.88x  outputs ['IDENTICAL'] n=3
+  3b stream     -t 3:   524.5 +-  22.0  read   75.8 GB  2.08x  outputs ['IDENTICAL'] n=3
+  3b pager      -t 4:   412.4 +-  11.6  read   75.0 GB  2.65x  outputs ['IDENTICAL'] n=3
+  3b pager      -t 3:   338.4 +-   7.1  read   76.0 GB  3.23x  outputs ['IDENTICAL'] n=3
+  3b pager -t 3 vs the best hint (stream -t 3): 1.55x faster
+
+Findings:
+1. One hint, MADV_SEQUENTIAL, makes unmodified llama.cpp about 2x faster (8B 2.01x, 3B 1.97x) and halves its reads,
+   less than the pager reads (8B 101 vs 135 GB). E13 shows why: Linux then keeps a fixed half of the file.
+2. The full hints baseline the proposal planned (pin + stream, -t 3) reaches 2.15x (8B) and 2.08x (3B): about the
+   same as the one-line hint, with the same reads as the pager.
+3. The pager is still about 1.4-1.6x faster than the best hint (3.10x and 3.23x over unmodified), while reading as
+   much or more. Against the best kernel hint, its gain is reading better (big O_DIRECT reads, workers, loading
+   ahead with tripwires), not reading less.
+4. The layer callback costs nothing measurable (cb: 1.03x, 0.98x). MADV_RANDOM reads as little as sequential
+   but is 3x slower than unmodified (no readahead). pin is faster with -t 4 than -t 3 (no helper threads to feed).
+Caveat: 3 rounds; VM disk served from host memory (12-25 GB/s), so 'reads better' may count for less on an SSD.
