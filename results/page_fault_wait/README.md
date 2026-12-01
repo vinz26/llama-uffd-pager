@@ -4,7 +4,7 @@
 
 ## What it answers
 
-How much of their time do llama.cpp's compute threads spend waiting in page faults, with and without the pager?
+How much of their time do llama.cpp's compute threads spend waiting in page faults, with and without the pager? A page fault is the moment a thread touches a part of the model that is not in memory yet, and has to wait for it to be loaded.
 
 ## What it runs
 

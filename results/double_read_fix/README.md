@@ -1,10 +1,10 @@
-# Fix for ranges read twice
+# Fix for reading the same data twice
 
 **In the report:** Tables 8 and 15 (section 3.8).
 
 ## What it answers
 
-How much did our fix for ranges read twice gain? Before the fix, a range that compute faulted on while it was still waiting in the load-ahead queue was read once by the fault and again from the queue.
+How much faster did the pager get once it stopped reading some parts of the model file twice? Before the fix, compute sometimes needed part of the next layer before the pager had loaded it. That part was read once right away for compute, and then a second time by the load that was already planned.
 
 ## What it runs
 

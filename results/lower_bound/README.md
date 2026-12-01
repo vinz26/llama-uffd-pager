@@ -1,4 +1,4 @@
-# Distance from the lower bound
+# How close the pager is to the fastest possible speed
 
 **In the report:** Table 13 (section 3.7).
 

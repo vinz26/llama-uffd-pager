@@ -1,4 +1,4 @@
-# Page-cache trace
+# What Linux keeps in memory without the pager
 
 **In the report:** Sections 1.1 and 3.5.
 

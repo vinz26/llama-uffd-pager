@@ -1,4 +1,4 @@
-# No memory limit
+# When the model fits in memory
 
 **In the report:** Section 3.9.
 

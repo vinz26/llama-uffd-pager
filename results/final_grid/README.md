@@ -1,4 +1,4 @@
-# Final grid
+# Final grid: the main comparison
 
 **In the report:** Figure 5 and Tables 4, 6, 9 and 10 (section 3.3). This is the main result.
 

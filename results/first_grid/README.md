@@ -1,4 +1,4 @@
-# First grid
+# First grid: our first comparison at every memory limit
 
 **In the report:** Table 8 (section 3.2). Its outputs are also the reference text that the other experiments compare against.
 

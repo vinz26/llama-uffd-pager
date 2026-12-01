@@ -1,4 +1,4 @@
-# Kernel hints
+# Giving Linux hints instead of using the pager
 
 **In the report:** Table 12 (section 3.6).
 

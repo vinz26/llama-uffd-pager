@@ -1,4 +1,4 @@
-# Huge pages
+# Huge pages: does the size of memory pages matter?
 
 **In the report:** Table 16 (section 3.10). This answers the professor's question about page layout.
 
