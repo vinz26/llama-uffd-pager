@@ -1,8 +1,12 @@
 # A layer-aware user-space pager for llama.cpp
 
-This project lets [llama.cpp](https://github.com/ggml-org/llama.cpp) run a language model that is larger than the memory it is allowed to use, and run it about three times faster than llama.cpp does on its own. It does this by taking over, from user space, the job of deciding which parts of the model's weights are in memory. The pager is built on Linux `userfaultfd`. It does not change any of llama.cpp's compute code.
+**Team members:** Vineeta Vishwas Bhujle and Smruthi Bangalore Thandava Murthy
 
-It was built for CSC 501 (Operating Systems) at NC State by Vineeta Vishwas Bhujle and Smruthi Bangalore Thandava Murthy.
+This project was built for CSC 501 (Operating Systems) at NC State University in Fall 2026.
+
+## Overview
+
+This project lets [llama.cpp](https://github.com/ggml-org/llama.cpp) run a language model that is larger than the memory it is allowed to use, and run it about three times faster than llama.cpp does on its own. It does this by taking over, from user space, the job of deciding which parts of the model's weights are in memory. The pager is built on Linux `userfaultfd`. It does not change any of llama.cpp's compute code.
 
 **Highlights**
 
@@ -13,15 +17,18 @@ It was built for CSC 501 (Operating Systems) at NC State by Vineeta Vishwas Bhuj
 
 ## Contents
 
-1. [The problem](#the-problem)
-2. [How the pager works](#how-the-pager-works)
-3. [Results](#results)
-4. [Getting started](#getting-started)
-5. [Configuration](#configuration)
-6. [The kernel-hints baseline](#the-kernel-hints-baseline)
-7. [Tests](#tests)
-8. [Limitations and future work](#limitations-and-future-work)
-9. [Repository layout](#repository-layout)
+1. [Overview](#overview)
+2. [The problem](#the-problem)
+3. [How the pager works](#how-the-pager-works)
+4. [Results](#results)
+5. [Our code](#our-code)
+6. [Dependencies](#dependencies)
+7. [System](#system)
+8. [Build](#build)
+9. [Run](#run)
+10. [Figures and tables](#figures-and-tables)
+11. [Limitations and future work](#limitations-and-future-work)
+12. [Repository layout](#repository-layout)
 
 ## The problem
 
@@ -91,7 +98,7 @@ A page is always filled from the model file before the paused thread can continu
 
 ### How we measured
 
-All measurements were made on NCSU VCL virtual machines with 4 virtual CPUs (Intel Xeon), 8 GB of memory, Ubuntu 24.04 and Linux kernel 6.8. We used two models in 4-bit quantization (Q4_K_M): Llama 3.2 3B Instruct (a 2.0 GB file) and Llama 3.1 8B Instruct (a 4.9 GB file).
+All measurements were made on virtual machines with 4 virtual CPUs and 8 GB of memory, running Ubuntu 24.04 with Linux kernel 6.8. The [System](#system) section describes them in full. We used two models in 4-bit quantization (Q4_K_M), which stores each weight in about 4 bits instead of 16: Llama 3.2 3B Instruct (a 2.0 GB file) and Llama 3.1 8B Instruct (a 4.9 GB file).
 
 Each run is limited with a Linux cgroup, through `systemd-run`, to the memory llama.cpp needs besides the weights, plus a given percentage of the model file. Swap is turned off, except for the swap baseline, and the page cache is cleared before every run. At the 50% limit, the 3B model gets 1,128 MB and the 8B model gets 2,525 MB. The pager's budget is the weights' share of that limit. Each run generates 64 tokens from the prompt "Hello" on the CPU with greedy decoding. Time per token comes from llama.cpp's own timing report, and every run's output is compared with unmodified llama.cpp's.
 
@@ -157,28 +164,106 @@ These come from an earlier version of the pager, measured on one machine with 4 
 | 3B, 50% | 2,320 ms | 4,434 ms | 935 ms | 2.48x |
 | 3B, 75% | 2,349 ms | 3,221 ms | 645 ms | 3.64x |
 
-The raw logs, scripts and summaries of every experiment are in [`results/`](results/), together with the exact pager source each one ran with. [`results/README.md`](results/README.md) lists them all.
+The raw logs, scripts and summaries of every experiment are in [`results/`](results/), together with the exact pager source each one ran with. [`results/README.md`](results/README.md) lists them all. The [Figures and tables](#figures-and-tables) section shows which script produced each result.
 
-## Getting started
+## Our code
 
-### Requirements
+We wrote all of the code in this repository. We built it on top of **llama.cpp at release [b11744](https://github.com/ggml-org/llama.cpp/tree/b11744)**, which is not included here. The setup script downloads it.
 
-- Linux with `userfaultfd`. We used Ubuntu 24.04 with kernel 6.8.
-- llama.cpp at tag **b11744**. The patch is written for that version and will not apply to others.
-- A GGUF model, which is not included in this repo. We used [Llama-3.2-3B-Instruct-Q4_K_M](https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF) and [Meta-Llama-3.1-8B-Instruct-Q4_K_M](https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF).
-- `sudo` rights, if you want to clear the page cache or run under a memory limit.
+**Files we wrote**
 
-### Quick setup
+| File | What it is |
+|---|---|
+| [`pager/llama-pager.cpp`](pager/llama-pager.cpp) | The pager (about 1,000 lines of C++): the `userfaultfd` region, the GGUF layer map, the budget split, the worker threads, loading ahead with tripwires, and eviction. The same file also contains the kernel-hints baseline. On systems other than Linux it compiles to stubs that leave the pager turned off. |
+| [`pager/llama-pager.h`](pager/llama-pager.h) | The functions llama.cpp calls. |
+| [`pager/apply_pager_patch.py`](pager/apply_pager_patch.py) | The installer. It copies the two files above into llama.cpp and makes the changes listed below. It checks every change before it makes any, and it refuses to touch a llama.cpp version it doesn't recognize. |
+| [`setup.sh`](setup.sh) | Sets up a fresh Ubuntu machine: installs the dependencies, downloads llama.cpp, installs the pager, builds, and downloads the models. |
+| [`tests/`](tests/) | A stand-alone `userfaultfd` test, a test of the installer, an independent check of the layer map, and a small benchmark of page layouts. |
+| [`scripts/`](scripts/) | Scripts that run the experiment grid, summarize results and draw the charts. `scripts/deck_v3/` builds our presentation slides. |
+| `results/*/*.sh`, `results/*/*.py` | The script that ran each experiment, and the script that summarized it, next to its results. |
 
-On a fresh Ubuntu machine, run this from the root of the repo, preferably inside `tmux`:
+**Files of llama.cpp we changed**
+
+The installer makes these changes to llama.cpp b11744. Together they are about 20 lines.
+
+| File | Change |
+|---|---|
+| `src/llama-mmap.cpp` | When `LLAMA_PAGER=1` is set, the model file is opened with `llama_pager_create()` instead of `mmap()`, and llama.cpp's own memory hints are skipped. When `LLAMA_HINTS` is set instead, the file is mapped as usual and then handed to the kernel-hints baseline. |
+| `src/llama-context.cpp` | When `LLAMA_HINTS` is set, llama.cpp calls a function of ours at the start of each layer, which the kernel-hints baseline needs. |
+| `src/CMakeLists.txt` | Adds `llama-pager.cpp` to the llama library. |
+
+We did not change llama.cpp's compute code, its model loader, or the Linux kernel. Without `LLAMA_PAGER` or `LLAMA_HINTS`, the patched llama.cpp runs exactly as before. The layer-map check in `tests/check_layer_map.py` uses llama.cpp's own Python GGUF reader, `gguf-py`, which comes with the llama.cpp download.
+
+## Dependencies
+
+The pager needs Linux with `userfaultfd`, which every recent kernel has. All our results use Ubuntu 24.04 with kernel 6.8. The pager asks the kernel for a `userfaultfd` that only handles faults from user code (the `UFFD_USER_MODE_ONLY` flag, in Linux 5.11 and later). Ordinary users may open one of these without changing any kernel setting.
+
+The setup script [`setup.sh`](setup.sh) installs everything below on a fresh Ubuntu 24.04 machine. These are the versions we used.
+
+| Dependency | Version we used | Needed for |
+|---|---|---|
+| gcc and g++ (`build-essential`) | 13.3.0 | Building llama.cpp and the pager |
+| CMake | 3.28.3 | Building llama.cpp |
+| Python | 3.12.3 | The installer, tests and summary scripts |
+| git, wget | Ubuntu 24.04 packages | Downloading llama.cpp and the models |
+| llama.cpp | release b11744 | The program the pager runs in |
+| systemd | 255 | Running under a memory limit with `systemd-run` |
+| bpftrace | 0.20.2 | Page-fault and page-cache traces |
+| perf (`linux-tools`) | 6.8 | CPU profiles |
+| fio | Ubuntu 24.04 package | Measuring disk speed |
+| matplotlib | Ubuntu 24.04 package | Drawing the charts |
+| numpy, PyYAML, tqdm | Ubuntu 24.04 packages | The layer-map check |
+| GNU time, tmux | Ubuntu 24.04 packages | Measuring peak memory, and running long experiments |
+
+The models are not in this repository. The setup script downloads them from Hugging Face:
+
+- [Llama-3.2-3B-Instruct-Q4_K_M.gguf](https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF) (2,019,377,696 bytes)
+- [Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf](https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF) (4,920,739,232 bytes)
+
+Their SHA-256 checksums are in [`results/models_sha256.txt`](results/models_sha256.txt).
+
+You also need `sudo` rights on the machine to clear the page cache before each run, to cap the disk's read speed, and to raise the memory-lock limit for the kernel-hints baseline.
+
+## System
+
+Every result comes from virtual machines on NC State's Virtual Computing Lab (VCL). They are KVM virtual machines, not bare metal. Each reservation gives a fresh machine, so the experiments ran on several machines of the same kind. Every speedup we report compares runs made on one machine in one session.
+
+| | All machines |
+|---|---|
+| CPU | 4 virtual CPUs, Intel Xeon (Skylake or Icelake), 1 thread per core |
+| Memory | 7.8 GB, with a 2 GB swap partition on most machines. A 4 GB swap file was added for the swap baseline on the 8B model. |
+| OS | Ubuntu 24.04.5 LTS |
+| Kernel | Linux 6.8 (6.8.0-54, 6.8.0-147 or 6.8.0-149, generic) |
+| Disk | Virtual disk with ext4, reading 12 to 25 GB/s, which is much faster than a real SSD |
+| Type | Virtual machine (KVM) |
+
+| Machine | CPU and kernel | Results that ran on it |
+|---|---|---|
+| 1 | kernel 6.8.0-54 (CPU model not recorded), no swap | The first baseline and the first working pager: `results/baseline/`, `results/milestone2/` |
+| 2 | Intel Xeon (Icelake), kernel 6.8.0-147 | The design studies: `results/milestone3/`, `results/step3/`, `results/step5a/`, `results/a1_chunk/` to `results/a3_ahead/`, `results/fio_vcl2/` |
+| 3 | kernel 6.8.0-54 (CPU model not recorded) | The first grid at all memory limits: `results/grid/`, `results/e1_8b/`, `results/pilot/` |
+| 4 | Intel Xeon (Skylake), kernel 6.8.0-54 | `results/e2_versions/` to `results/e8_overhead/`, `results/p6_page_layout/`, `results/layer_map_8b/` |
+| 5 | kernel 6.8.0-54 (CPU model not recorded) | `results/e9_headline/` to `results/e11_threads/` |
+| 6 | Intel Xeon (Icelake, with AVX-512), kernel 6.8.0-149 | `results/e12_split_check/` to `results/e18_pin_place/` |
+| 7 | Intel Xeon (Icelake, with AVX-512), kernel 6.8.0-149 | `results/e20_dedup/` and `results/e19_final_grid/` |
+
+The full details of three of these machines, including the CPU flags, memory settings and package versions, are in [`results/environment_vcl_152.7.177.151.txt`](results/environment_vcl_152.7.177.151.txt) (machine 2), [`results/environment_vcl_152.7.176.216.txt`](results/environment_vcl_152.7.176.216.txt) (machine 6) and [`results/environment_vcl_152.7.177.150.txt`](results/environment_vcl_152.7.177.150.txt) (machine 7).
+
+## Build
+
+### With the setup script
+
+On a fresh Ubuntu 24.04 machine, clone this repository into your home folder and run the setup script from its root. Run it inside `tmux`, so that a dropped connection doesn't stop it.
 
 ```bash
+git clone https://github.com/vinz26/llama-uffd-pager.git ~/llama-uffd-pager
+cd ~/llama-uffd-pager
 bash setup.sh
 ```
 
-The script installs the build tools, clones llama.cpp at b11744 into `~/llama.cpp`, installs the pager, builds `llama-completion` and downloads the 3B model into `~/models/`. Each step checks whether it is already done, so the script is safe to run again.
+The script installs the dependencies, clones llama.cpp at b11744 into `~/llama.cpp`, installs the pager, builds the `llama-completion` program and downloads the 3B model into `~/models/`. To download the 8B model as well, run `WITH_8B=1 bash setup.sh`. Each step checks whether it is already done, so the script is safe to run again. It takes about 15 minutes.
 
-### Manual setup
+### By hand
 
 ```bash
 git clone --depth 1 --branch b11744 https://github.com/ggml-org/llama.cpp.git ~/llama.cpp
@@ -186,9 +271,13 @@ python3 pager/apply_pager_patch.py --llama-dir ~/llama.cpp
 cd ~/llama.cpp && cmake -B build && cmake --build build -j4 --target llama-completion
 ```
 
-The installer copies `llama-pager.h` and `llama-pager.cpp` into llama.cpp's `src/` folder and patches `src/llama-mmap.cpp`, `src/llama-context.cpp` and `src/CMakeLists.txt`. Build only the `llama-completion` target, because building every target fails in a web-UI download step that b11744 can no longer complete.
+The installer copies `llama-pager.h` and `llama-pager.cpp` into llama.cpp's `src/` folder and makes the changes listed in [Our code](#our-code). Build only the `llama-completion` target, because building every target fails in a web-UI download step that b11744 can no longer complete.
 
-### Running
+After you change the pager, run the installer again and rebuild. The installer can be run any number of times.
+
+## Run
+
+### A first run
 
 ```bash
 cd ~/llama.cpp
@@ -197,6 +286,8 @@ LLAMA_PAGER=1 ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_
 ```
 
 The pager prints `[pager] on: ...` at start-up and a summary line, `[pager] faults served: ...`, at exit. Without `LLAMA_PAGER=1`, llama.cpp runs exactly as before. The `--no-repack` flag is required, because with repacking llama.cpp copies all the weights into its own memory at load time and the pager has nothing to do.
+
+To check that the output is unchanged, run the same command once without `LLAMA_PAGER=1` and once with it, save each output to a file, and compare the two files with `cmp`.
 
 ### Running under a memory limit
 
@@ -212,7 +303,13 @@ systemd-run --user --scope -p MemoryMax=1128M -p MemorySwapMax=0 \
 
 The first line clears the page cache. Without it, the model file can stay cached from an earlier run and be charged to a different cgroup, so the limit would not take effect. The pager doesn't read the limit by itself, so the budget has to be set separately. Set it to the memory limit minus what llama.cpp needs besides the weights, which is about 166 MB for the 3B model and 179 MB for the 8B model with these flags. For the 8B model at 50%, use `MemoryMax=2525M` and `LLAMA_PAGER_BUDGET_MB=2346`.
 
-## Configuration
+With a budget, the pager prints how it split it at start-up, for example:
+
+```
+[pager] budget 962 MB: other tensors 308.2 MB, buffer 2 x 61.0 MB, pinned 8 of 28 layers (453.1 MB): 1 5 8 12 15 19 22 26
+```
+
+### Configuration
 
 The pager is configured with environment variables.
 
@@ -230,7 +327,7 @@ The pager is configured with environment variables.
 | `LLAMA_PAGER_MAP=1` | off | Prints the full layer map at start-up. |
 | `LLAMA_PAGER_DEDUP=0` | on | Restores the old behaviour in which a range already read by a fault is read again from the queue. It exists only to measure that fix. |
 
-## The kernel-hints baseline
+### The kernel-hints baseline
 
 The same source file also contains the baseline the pager is compared against. With `LLAMA_HINTS` set, and `LLAMA_PAGER` not set, llama.cpp keeps its normal `mmap()` of the file, and our code only gives the kernel hints that follow the pager's plan. The `pin` and `stream` modes use the same `LLAMA_PAGER_BUDGET_MB` and `LLAMA_PAGER_BUFFER` settings as the pager. They also need a memory-lock limit above the size of the pinned layers, which you can set with `sudo systemd-run --uid=$(id -u) -p LimitMEMLOCK=infinity ...`.
 
@@ -242,7 +339,7 @@ The same source file also contains the baseline the pager is compared against. W
 | `stream` | Does what `pin` does. In addition, at the start of each streamed layer it asks the kernel to load the next streamed layer (`MADV_WILLNEED`) and to drop the streamed layers that are no longer needed (`MADV_DONTNEED` and `POSIX_FADV_DONTNEED`). |
 | `cb` | Gives no hints and only installs the layer callback, to measure what the callback costs. |
 
-## Tests
+### Tests
 
 - **Installer test.** This checks that the patch applies cleanly to llama.cpp's b11744 sources, that running it twice changes nothing, and that it refuses other llama.cpp sources without changing any file. It works on temporary copies and needs a llama.cpp checkout that contains the tag.
   ```bash
@@ -252,8 +349,49 @@ The same source file also contains the baseline the pager is compared against. W
   ```bash
   gcc -O2 -pthread -o pager_test tests/pager_test.c && ./pager_test 64 256
   ```
-- **Layer map check.** `tests/check_layer_map.py` reads the GGUF file with llama.cpp's own Python reader, independently of the pager. Its output should match the map the pager prints with `LLAMA_PAGER_MAP=1`. It needs `numpy`.
+- **Layer map check.** `tests/check_layer_map.py` reads the GGUF file with llama.cpp's own Python reader, independently of the pager. Its output should match the map the pager prints with `LLAMA_PAGER_MAP=1`.
 - **Output check.** Every experiment compares the generated text with unmodified llama.cpp's using `cmp`. Across two models, six prompts and memory limits from 25% to 100%, every run has matched.
+
+### Running the experiments
+
+Each experiment has its own folder in `results/`, with the script that ran it. The scripts expect this repository in `~/llama-uffd-pager`, llama.cpp in `~/llama.cpp` and the models in `~/models`, as the setup script leaves them. The newer scripts check that the installed pager matches the one in this repository before they start. Each run takes from a few minutes to several hours, so start them in the background, for example:
+
+```bash
+cd ~/llama-uffd-pager
+nohup bash results/e20_dedup/e20.sh > ~/e20.log 2>&1 &
+```
+
+The grid of all systems and memory limits runs with `nohup bash scripts/run_grid.sh > ~/grid.log 2>&1 &`. It can be stopped and restarted, and it skips the runs that have finished.
+
+## Figures and tables
+
+This table lists the figures and tables in our project report, the folder their data comes from, and the scripts that produce them. All folders are under `results/`. The run script of each experiment writes one log line per run, with the time per token, the data read from disk and whether the output matched. The summary script then turns the logs into the numbers in the report. A speedup is always the ratio of two means from the summary.
+
+Run the summary scripts from the root of the repository, for example `python3 scripts/summarize_log.py results/e5_slow_disk/e5.log` or `python3 results/e14_hints/summarize_e14.py`. They need only Python. The chart script also needs matplotlib.
+
+| Figure or table in the report | Data | Run script | Summary or plotting script |
+|---|---|---|---|
+| Figure: how the pager serves a missing page (section 3) | none, it is a diagram | | |
+| Table: memory budget and pinned layers at each limit (section 5) | `grid/` | `scripts/run_grid.sh` | The limits follow the rule in [Running under a memory limit](#running-under-a-memory-limit). The pager prints the number of pinned layers at start-up, in each run's `.err` file. |
+| Table: correctness checks (6.1) | `grid/`, `e3_correctness/`, `e10_prompts/`, `e17_correctness/`, `e20_dedup/` | `scripts/run_grid.sh`, `e3.sh`, `e10.sh`, `e17.sh`, `e20.sh` | `scripts/collect.py`, `scripts/summarize_log.py` (for `e3.log` and `e10.log`), `summarize_e17.py`, `summarize_e20.py` |
+| Figure: time per token at each memory limit (6.2) | `grid/` | `scripts/run_grid.sh` | `scripts/collect.py` makes `grid/grid.csv`, then `scripts/make_charts.py` draws `charts/time_per_token.png` |
+| Table: speedup at each memory limit (6.2) | `grid/`, `e11_threads/`, `e20_dedup/` | `scripts/run_grid.sh`, `e11.sh`, `e20.sh` | `scripts/collect.py` for the first two columns. `scripts/summarize_log.py` on `e11.log` for 25% and 75%, and `summarize_e20.py` for 50%, in the last column. |
+| Figure: time per token as each idea is added (6.3) | `e2_versions/` | `e2.sh` | `scripts/make_charts.py` draws `charts/e2_versions.png` |
+| Figure: data read from disk at each memory limit (6.4) | `grid/` | `scripts/run_grid.sh` | `scripts/make_charts.py` draws `charts/disk_reads.png` |
+| Table: share of time spent in page faults (6.4) | `e15_fault_wait/` | `e15.sh` (with bpftrace) | `summarize_e15.py` |
+| Table: kernel hints and the pager (6.5) | `e14_hints/` | `e14.sh` | `summarize_e14.py` |
+| Table: distance from the lower bound (6.6) | `e16_lower_bound/`, `e14_hints/` | `e16.sh` | `summarize_e16.py` |
+| Table: speedup with disk reads capped (6.7) | `e5_slow_disk/`, `e6_8b_slow_disk/` | `e5.sh`, `e6.sh` | `scripts/summarize_log.py` on `e5.log` and `e6.log` |
+| Table: compute thread counts (6.7) | `e9_headline/` | `e9.sh` | `scripts/summarize_log.py` on `e9.log` |
+| Table: the fix for ranges read twice (6.7) | `e20_dedup/` | `e20.sh` | `summarize_e20.py` |
+| Table: time per token with no memory limit (6.8) | `e8_overhead/` | `e8.sh` | `scripts/summarize_log.py` on `e8.log` (best and median columns) |
+| Table: memory read speed of page layouts (6.9) | `p6_page_layout/` | `run.sh`, which runs `tests/page_layout_bench.c` | `bench.log` prints the best and median speed of each layout in each of five rounds. The table shows the median of the five medians. |
+| Page-cache trace quoted in section 2 and 6.4 | `e13_evict_trace/` | `e13.sh` (with bpftrace) | `plot_e13.py` |
+| Placement of pinned layers quoted in 6.7 | `e18_pin_place/` | `e18.sh` | `summarize_e18.py` |
+| Read size, worker count and loading ahead, quoted in 6.3 | `a1_chunk/`, `a2_workers/`, `a3_ahead/` | `a1.sh`, `a2.sh`, `a3.sh` | `scripts/summarize_log.py` on each folder's log. Each folder's `summary.txt` explains the results. |
+| Final grid of all systems and limits | `e19_final_grid/` | `e19.sh` | `summarize_e19.py` |
+
+The tables in this README come from the same places. The main result is from `summarize_e20.py`, what each idea contributed is from `e2_versions/`, the comparison with other approaches is from `summarize_e14.py`, and the results at other memory limits are from `scripts/collect.py`.
 
 ## Limitations and future work
 
@@ -273,5 +411,5 @@ The same source file also contains the baseline the pager is compared against. W
 | [`pager/apply_pager_patch.py`](pager/apply_pager_patch.py) | The installer, which copies the pager into llama.cpp and patches it. |
 | [`setup.sh`](setup.sh) | Sets up a fresh Ubuntu machine. |
 | [`tests/`](tests/) | The tests described above, plus a small huge-page benchmark. |
-| [`scripts/`](scripts/) | Scripts that run the experiment grid, collect its results and draw the charts. |
+| [`scripts/`](scripts/) | Scripts that run the experiment grid, summarize results and draw the charts. |
 | [`results/`](results/) | Logs, scripts and summaries of every experiment, with the exact pager source each one used. |

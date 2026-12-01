@@ -4,11 +4,12 @@
 # Run from the root of this repo:   bash setup.sh
 #
 # What it does:
-#   1. installs build tools            (skip with SKIP_APT=1)
+#   1. installs build and analysis tools (skip with SKIP_APT=1)
 #   2. clones llama.cpp at tag b11744  into ~/llama.cpp
-#   3. installs the pager and patches llama-mmap.cpp
+#   3. installs the pager and patches llama.cpp
 #   4. builds llama.cpp                (skip with SKIP_BUILD=1)
 #   5. downloads the 3B model          (skip with SKIP_MODEL=1)
+#      and the 8B model too            (with WITH_8B=1, about 4.9 GB)
 #
 # Safe to run twice: each step checks whether it is already done.
 
@@ -22,14 +23,22 @@ MODEL_FILE="Llama-3.2-3B-Instruct-Q4_K_M.gguf"
 # This URL worked on 2026-10-29. If the download fails, put the
 # URL you used originally here (see commands_history.txt).
 MODEL_URL="${MODEL_URL:-https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/$MODEL_FILE}"
+MODEL_8B_FILE="Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"
+MODEL_8B_URL="${MODEL_8B_URL:-https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/resolve/main/$MODEL_8B_FILE}"
 
 say() { printf '\n== %s\n' "$*"; }
 
 # 1. Build tools
 if [ -z "${SKIP_APT:-}" ]; then
-    say "Installing build tools (needs sudo)"
+    say "Installing build and analysis tools (needs sudo)"
     sudo apt-get update
     sudo apt-get install -y build-essential cmake git python3 tmux fio time wget
+    # Used by the experiments and charts: page-fault and page-cache traces,
+    # the charts, and the independent layer-map check.
+    sudo apt-get install -y bpftrace python3-matplotlib python3-numpy python3-yaml python3-tqdm
+    # perf, for the profiles. Its package must match the running kernel.
+    sudo apt-get install -y linux-tools-common "linux-tools-$(uname -r)" \
+        || echo "perf could not be installed for kernel $(uname -r). It is only needed for profiling."
 fi
 
 # 2. llama.cpp at the pinned tag
@@ -60,6 +69,14 @@ if [ -z "${SKIP_MODEL:-}" ]; then
     else
         say "Downloading the model (about 2 GB)"
         wget -O "$MODEL_DIR/$MODEL_FILE" "$MODEL_URL"
+    fi
+    if [ -n "${WITH_8B:-}" ]; then
+        if [ -f "$MODEL_DIR/$MODEL_8B_FILE" ]; then
+            say "8B model already downloaded"
+        else
+            say "Downloading the 8B model (about 4.9 GB)"
+            wget -O "$MODEL_DIR/$MODEL_8B_FILE" "$MODEL_8B_URL"
+        fi
     fi
 fi
 

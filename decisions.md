@@ -642,6 +642,7 @@ Replaced by D-70.
 - Why: D-02's reason for spreading ("each pinned layer gives the disk a break to load the next streamed layer") was inferred and only simulated; E13 then showed that Linux with `MADV_SEQUENTIAL` keeps a bunched block, so the question became concrete. Keeping P fixed matters: on 3B, filling the budget with the first layers would fit 9 instead of 8 (smaller early layers), which would let `front` read less for a reason unrelated to placement.
 - Other options: let each placement fill the budget (confounds placement with bytes read); simulate only (what D-02 had).
 - Trade-off accepted: one more setting in the planner, off by default. At 25% the budget pins 0 or 1 layer, so placement is only tested at 50% and 75%.
+- Result (E18, summarized 2026-12-01): spreading is faster at 75% (8B 1.11x, 3B 1.07x over the better bunched plan) and about equal at 50% (1.04x, 1.01x); never worse. The default stays spread.
 - Source: while building
 
 ### D-75: Measure the inputs to the proposal's lower bound on this machine (E16)
@@ -658,14 +659,16 @@ Replaced by D-70.
 - Why: Linux's fault counters don't see the pager's faults (pager runs show only start-up major faults), so fault counts can't compare the systems; time spent waiting can. A file fault waits for the disk inside `handle_mm_fault()`, and a userfaultfd fault sleeps inside it (`handle_userfault`) until a worker installs the page, so one probe measures both the same way.
 - Other options: a timer inside the pager (sees only the pager); `perf sched` or off-CPU profiling (heavier; mixes in OpenMP waits); `/proc/<pid>/schedstat` (no split by cause).
 - Trade-off accepted: a retried fault is timed as two calls (the gap between them isn't counted); the pager's worker threads have the same process name and their few faults are included; the probes add about a microsecond per fault, so the traced runs' times are only used for shares, not as speed results.
+- Result (E15, summarized 2026-12-01): compute threads spend 84-85% of the run in faults with unmodified llama.cpp, 70-77% with the hints, and 26-34% with the pager at `-t 3`, in about 1% as many faults.
 - Source: while building
 
-### D-77: The final grid (E19)
+### D-77: The final grid (E19) (where it runs: replaced by D-81)
 - Date: 2026-11-17
 - Decision: one machine (VCL-6), final code. Both models; 25/50/75/100% of the file plus non-weight memory (the grid's limits, D-67) and no limit. Six systems, each at its best thread count from E9 and E14, plus the pager at the old grid's `-t 4`: unmodified `-t 4`, swap `-t 4`, `LLAMA_HINTS=sequential` `-t 4`, `LLAMA_HINTS=stream` `-t 3`, pager `-t 3`, pager `-t 4`. 5 rounds (the proposal's number), except swap: 3 rounds. Each round runs every setting once in shuffled order. All runs start through `sudo systemd-run --uid` with `LimitMEMLOCK=infinity`. A 4 GB swap file was added so the swap baseline fits 8B at 25% and 50%. Not run: swap and `stream` with no limit.
 - Why: the earlier grid (VCL-3) had 3 runs, only `-t 4`, and no hints baseline; later results came from other machines and sessions. This grid puts every system the report compares in one session on one machine.
 - Other options: 5 rounds of swap too (about 2 more hours; swap is the slowest system everywhere in the old grid, so more rounds wouldn't change any conclusion); keep 2 GB of swap and skip 8B swap at 25% and 50%.
 - Trade-off accepted: about 6 hours of machine time. The swap file is on the same virtual disk and may perform differently from VCL-3's swap partition, so swap numbers aren't comparable across machines.
+- Result: the first run, on VCL-6 (2026-11-17), stopped being copied after 163 of 264 runs, and VCL-6 became unreachable. On 2026-12-01 Smruthi had those results erased and E19 run again on VCL-7 (D-81). The erased files are still in git, in commit b328272.
 - Source: while building
 
 ### D-78: A fault takes the queued ranges it reads off the queue (resolves O-12)
@@ -696,6 +699,38 @@ Replaced by D-70.
 - Other options: compare against A3 and E6 directly (other machines and code); add a switch for D-79 too (it only acts when its counter is above zero, which the logs show).
 - Trade-off accepted: about 2.5 hours of machine time (inferred from earlier run lengths). No switch for D-79, so its effect on speed can't be separated; it is judged from its counter and peak memory.
 - Result: all 70 runs IDENTICAL. Pager with both fixes over unmodified at 50%: 8B 3.16x, 3B 3.34x (D-78 off: 3.02x, 3.30x). `results/e20_dedup/summary.txt`.
+- Source: while building
+
+### D-81: Run E19 again on VCL-7 with the final code, after E20
+- Date: 2026-12-01
+- Decision: erase the incomplete VCL-6 results of E19 and run the same script (D-77's design, unchanged) on VCL-7, with the code that now includes D-78 and D-79. A queue script (`results/queue_e20_e19.sh`) waits until E20 has finished, adds a 4 GB swap file as on VCL-6, then starts E19. `e19.sh` now also saves the pager files it ran with.
+- Why: Smruthi's call: VCL-6 isn't coming back, and an experiment with 2-3 runs per cell on code that has since changed isn't the final grid. Running after E20 keeps the two experiments from slowing each other's runs.
+- Other options: keep the 163 runs and add rounds 4-5 on VCL-7 (mixes two machines and two code versions in one table); keep them as a separate, older result (Smruthi chose to erase them).
+- Trade-off accepted: about 5 more hours of machine time (inferred from the VCL-6 run: 163 runs took 3 h 18 min, and rounds 4-5 have no swap runs). The reservation must last until E20 and E19 have both finished.
+- Source: while building
+
+### D-82: One script that turns any experiment log into a table (`scripts/summarize_log.py`)
+- Date: 2026-12-01
+- Decision: add `scripts/summarize_log.py <log>`. It reads the one-line-per-run logs that every experiment script writes (`name_rN exit=... read_MB=... eval="X ms per token" output=IDENTICAL`), groups runs by name without the round suffix, and prints runs, mean, sd, best and median ms per token, mean GB read, and how many were identical.
+- Why: the code submission must name the script that produces each figure and table in the report. E2-E11 and A1-A3 have no summary script (their numbers were worked out from the logs when each ran). Checked against the report: E9 (3,841 / 4,766 / 1,433 / 1,219 ms), E8 best and median, E5, E6 and E11 speedups all come out the same.
+- Other options: one summary script per old experiment (more code, same result); say in the README that those numbers were computed by hand (true, but not reproducible by a script).
+- Trade-off accepted: it doesn't compute speedups. The README says a speedup is the ratio of two means from its table.
+- Source: while building
+
+### D-83: `setup.sh` installs the analysis tools, and can download the 8B model
+- Date: 2026-12-01
+- Decision: the setup script now also installs bpftrace, python3-matplotlib, python3-numpy, python3-yaml, python3-tqdm and perf (`linux-tools-$(uname -r)`, allowed to fail). `WITH_8B=1` also downloads the 8B model (URL checked on 2026-12-01: size and SHA-256 match `results/models_sha256.txt`).
+- Why: the submission asks for a setup script that installs every dependency. Before, these were separate manual steps (HANDOFF section 2, step 4, and section 6).
+- Other options: list them in the README as manual steps only.
+- Trade-off accepted: setup takes a little longer. Not run on a fresh machine since this change (the Mac can't run it), only checked with `bash -n`. The perf package must match the kernel, so a failure there prints a message instead of stopping the script.
+- Source: while building
+
+### D-84: The README follows the submission's required sections
+- Date: 2026-12-01
+- Decision: README.md now has the sections the submission asks for (team members, Overview, Our code, Dependencies, System, Build, Run, Figures and tables), added around the existing description, design and results, which stay. "Figures and tables" maps every figure and table in the report to its data folder, run script and summary or plotting script. Machines are numbered 1-7 in the order used, not by their VCL names.
+- Why: the graders build and run the code from the README alone, and the README is also read by people outside the course, so it still avoids internal files and experiment numbers in its prose.
+- Other options: a separate SUBMISSION.md (the instructions name the README).
+- Trade-off accepted: a longer README.
 - Source: while building
 
 ### Grid results
