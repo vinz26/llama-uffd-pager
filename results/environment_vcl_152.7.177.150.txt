@@ -1,0 +1,79 @@
+# VCL machine for E20 onward (from 2026-12-01), called VCL-7
+# captured 2026-12-01T13:35Z
+
+== OS / kernel
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+6.8.0-149-generic
+kvm
+vclvm177-150.vcl.ncsu.edu
+
+== CPU
+CPU(s):                                  4
+Model name:                              Intel Xeon Processor (Icelake)
+Thread(s) per core:                      1
+Core(s) per socket:                      2
+Socket(s):                               2
+L1d cache:                               128 KiB (4 instances)
+L2 cache:                                16 MiB (4 instances)
+L3 cache:                                32 MiB (2 instances)
+NUMA node(s):                            1
+Flags: (has avx2: yes, avx512f: yes)
+
+== Memory
+               total        used        free      shared  buff/cache   available
+Mem:           7.8Gi       613Mi       7.0Gi       9.3Mi       356Mi       7.2Gi
+Swap:          2.0Gi       268Ki       2.0Gi
+NAME      TYPE      SIZE USED PRIO
+/dev/dm-0 partition   2G 268K   -2
+(no swap if empty)
+
+== Kernel memory settings
+mglru enabled: 0x0007
+thp enabled: always [madvise] never
+thp defrag: always defer defer+madvise [madvise] never
+swappiness: 60
+page-cluster: 3
+unprivileged_userfaultfd: 0
+
+== Disk
+NAME     SIZE ROTA MODEL TYPE
+vda      101G    1       disk
+/dev/mapper/ubuntu-root   97G   23G   70G  25% /
+ext4   rw,relatime,errors=remount-ro
+vda: logical_block_size=512 scheduler=none [mq-deadline]   read_ahead_kb=128
+
+== cgroup
+cpuset cpu io memory hugetlb pids rdma misc
+systemd 255 (255.4-1ubuntu8.18)
+
+== Services stopped for timing
+avahi-daemon: masked and stopped on 2026-12-01 at about 13:35Z, before any timed run (as on VCL-6, where it used about 12% of a CPU)
+
+== Toolchain
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+cmake version 3.28.3
+Python 3.12.3
+bpftrace v0.20.2
+
+== llama.cpp (~/llama.cpp)
+b11744
+7adf160c411e7a55d9ee75b5d41deb497969dac4
+ M src/CMakeLists.txt
+ M src/llama-context.cpp
+ M src/llama-mmap.cpp
+?? src/llama-pager.cpp
+?? src/llama-pager.h
+BUILD_SHARED_LIBS:BOOL=ON
+CMAKE_BUILD_TYPE:STRING=Release
+GGML_AVX2:BOOL=OFF
+GGML_AVX512:BOOL=OFF
+GGML_CPU_REPACK:BOOL=ON
+GGML_NATIVE:BOOL=ON
+GGML_OPENMP:BOOL=ON
+4c929bbbb58d492d92b5d6d607603e00789177db7a4d3e576ac0f8a75ad51268  src/llama-pager.h
+4dcd0ff8b34e9b54bb32526a20a370c3b09d1ef4ec46f90d300592f319754d36  src/llama-pager.cpp
+
+== Models
+-rw-r--r-- 1 sbangal6 mlocate 2019377696 Dec  1 08:30 /home/sbangal6/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf
+-rw-r--r-- 1 sbangal6 mlocate 4920739232 Dec  1 08:21 /home/sbangal6/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
+(sha256 checked OK against results/models_sha256.txt)

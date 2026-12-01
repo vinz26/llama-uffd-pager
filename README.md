@@ -80,6 +80,7 @@ PAGER_TEST_LLAMA_DIR=~/llama.cpp python3 -m unittest discover -s tests -p 'test_
 | `LLAMA_PAGER_MAP=1` | off | print the full layer map at start-up |
 | `LLAMA_PAGER_HUGE=1` | off | turn memory that is never dropped into 2 MB huge pages with `MADV_COLLAPSE` (experiment P6: no gain on VCL) |
 | `LLAMA_PAGER_PIN` | `spread` | where the budget's pinned layers go: `spread` evenly, or bunched at the `front` or `back` (experiment E18; same number of layers) |
+| `LLAMA_PAGER_DEDUP=0` | on | let a queued range be read again after a fault has read it: the old behaviour, only for experiment E20 (D-78) |
 
 To run under a memory limit like the experiments: `systemd-run --user --scope -p MemoryMax=1105M -p MemorySwapMax=0 env LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 ./build/bin/llama-completion ...` (see `results/README.md`).
 

@@ -1,0 +1,59 @@
+E20: the fix for ranges read twice (D-78, O-12) and the late-load drop (D-79), one build, 5 shuffled rounds
+Machine: VCL-7 vclvm177-150, 2026-12-01 08:36-10:14 EST. Code: runs/llama-pager.{h,cpp} (with D-78 and D-79).
+LLAMA_PAGER_DEDUP=0 turns D-78 off (the old behaviour); D-79 has no switch. Pager -t 3, unmodified -t 4.
+50% limit: 3B 1128M (budget 962), 8B 2525M (budget 2346); MemorySwapMax=0; via sudo systemd-run --uid.
+'500' = disk reads capped at 500 MB/s with IOReadBandwidthMax (E6's setup).
+Runs: 70, exit 0: 70, IDENTICAL: 70.
+
+ms per token mean +- sd; GB read and installed per run (extra = read - installed: bytes read twice);
+skipped = queued ranges a fault read first (D-78); late = ranges dropped after a late load (D-79), per run.
+
+  setting                              ms/token    read   inst.  extra  skipped   late  peak MB
+  3b unmodified                  1098.8 +-  21.3   123.6                                    1128   n=5
+  3b pager 1w fix off             659.9 +-  28.8    90.6    74.2   16.4        0    0.0     1033   n=5
+  3b pager 1w fix on              576.0 +-  51.2    74.3    74.2    0.0     3407    0.0     1033   n=5
+  3b pager 2w fix off             402.9 +-  10.5    83.2    74.2    9.0        0   40.6     1041   n=5
+  3b pager 2w fix on              372.0 +-  11.0    74.3    74.2    0.0      940    0.0     1041   n=5
+  3b pager 3w fix off             333.2 +-  10.2    76.0    74.2    1.7        0    4.6     1049   n=5
+  3b pager 3w fix on              329.1 +-   8.5    74.3    74.2    0.0      228    2.4     1049   n=5
+
+  8b unmodified                  2373.5 +-  73.0   202.6                                    2519   n=5
+  8b pager 1w fix off            1799.8 +- 149.2   165.4   125.7   39.7        0    0.0     2080   n=5
+  8b pager 1w fix on             1404.3 +-  61.0   125.8   125.7    0.1     3997    0.0     2080   n=5
+  8b pager 3w fix off             787.1 +-  12.7   134.6   125.8    8.8        0    4.0     2136   n=5
+  8b pager 3w fix on              750.9 +-  12.7   125.8   125.8    0.0     1129    0.0     2136   n=5
+  8b pager 3w fix off 500MB/s    6617.9 +-  30.2   143.3   125.7   17.6        0  514.8     2096   n=5
+  8b pager 3w fix on  500MB/s    5790.9 +-   1.8   125.8   125.7    0.1     2037    0.0     2124   n=5
+
+Fix on vs off (D-78), same workers: speed ratio (off / on), Welch t, and extra GB read removed
+  3b 1 worker          : 1.15x faster (t   3.2), extra read  16.4 ->  0.0 GB
+  3b 2 workers         : 1.08x faster (t   4.6), extra read   9.0 ->  0.0 GB
+  3b 3 workers         : 1.01x faster (t   0.7), extra read   1.7 ->  0.0 GB
+  8b 1 worker          : 1.28x faster (t   5.5), extra read  39.7 ->  0.1 GB
+  8b 3 workers         : 1.05x faster (t   4.5), extra read   8.8 ->  0.0 GB
+  8b 3 workers 500 MB/s: 1.14x faster (t  61.2), extra read  17.6 ->  0.1 GB
+
+Speedup of the pager (3 workers, fix on) over unmodified, this machine and session
+  3b: 3.34x (fix off: 3.30x)
+  8b: 3.16x (fix off: 3.02x)
+
+Findings:
+1. D-78 removes the double reads completely: with it, every setting reads what it installs (within 0.1 GB).
+   Without it, the extra reads per run were 3B 16.4 / 9.0 / 1.7 GB with 1 / 2 / 3 workers, 8B 39.7 / 8.8 GB
+   with 1 / 3 workers, and 8B 17.6 GB with reads capped at 500 MB/s.
+2. It makes the pager faster where there were double reads: 8B 1.28x with 1 worker and 1.05x with 3 (the
+   default, Welch t 4.5); 3B 1.15x / 1.08x / 1.01x with 1 / 2 / 3 workers (3 workers: no clear difference,
+   t 0.7); 8B on the capped disk 1.14x (t 61).
+3. This explains E6's extra reads under a cap (8B at 500 MB/s, old code: 141 vs 128 GB with no cap): with the
+   old behaviour the pager reads 17.6 GB more than it installs, with the fix nothing.
+4. D-79 acts mostly on those double reads: with D-78 off it dropped 4-41 late ranges per run (means) at full disk
+   speed and 515 per run at 500 MB/s; with D-78 on, 0-2.4. So most late loads were second reads of ranges
+   whose layer compute had already finished. With 1 worker there are none, as expected: the one worker
+   does both the evicting and the loading, so nothing can be evicted while it loads.
+   D-79 has no switch, so what those pages would have cost without it isn't measured here; peak memory
+   is the same with D-78 on and off.
+5. With both fixes, the pager at 50% with 3 workers is 3.16x faster than unmodified on 8B and 3.34x on 3B
+   (3.02x and 3.30x with D-78 off, same session).
+6. All 70 runs give exactly the unmodified text.
+Caveats: one VM; the 500 MB/s cap is cgroup throttling, not a real slow disk; GB here are 1024 MB, as in the
+E14-E19 summaries (check/summary.txt used 1000 MB).

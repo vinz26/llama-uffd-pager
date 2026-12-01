@@ -13,14 +13,14 @@ Each task says why it matters, what to do, where in the code, how to check it, a
 | T1 | Prepare the 8B model | the success test is on 8B | - | half a day | **Done**: identical output, non-weight memory 179 MB, layer map matches the separate checker, sha256 saved |
 | T2 | Load token_embd on demand for models with a separate output layer | otherwise 8B wastes about 280 MB of budget | T1 | 1 day | Not done: 8B passed 2x without it |
 | T3 | Fix the plan at a 100% budget | the 100% runs would still stream layers | - | 1 hour | **Done** (D-66) |
-| T4 | Fix ranges read twice (O-12) | wasted disk reads, worse with few workers | - | half a day | Cut: report as a known issue |
+| T4 | Fix ranges read twice (O-12) | wasted disk reads, worse with few workers | - | half a day | **Done** 2026-12-01 (D-78, E20): reads = installed; 8B 1.05x faster with 3 workers, 1.28x with 1 |
 | T5 | Baseline: madvise/fadvise hints | promised in the proposal (D-03); not built | - | 2-3 days | Cut: the report must say it wasn't built |
 | T6 | Baseline: anonymous memory + swap | promised in the proposal; not built | - | half a day | **Done**, in the grid |
 | T7 | Settings experiments A5 (buffer), A6 (placement), A7 (compute threads) | choose the settings for the grid | T3 | 1 day | Cut: kept the current defaults |
 | T8 | Grid script and result collector | about 180 runs need to be automatic and resumable | T5, T6 | 1-2 days | **Done** |
 | T9 | Run the full grid | the main results | T1-T8 | 1-2 days, mostly machine time | **Done**, smaller version: 3 systems, 108 runs, on one machine |
 | T10 | Analysis, charts, report | the deliverable | T9 | 1-2 weeks | E2, E3 and charts done; report not started |
-| P1-P6 | Open problems to look into if there's time | report material, possible extensions | - | - | P6 (huge pages) **done**, no gain (D-69); P1-P5 not done: future work in the report |
+| P1-P6 | Open problems to look into if there's time | report material, possible extensions | - | - | P6 (huge pages) **done**, no gain (D-69); P4 (race) **done** 2026-12-01 (D-79, E20); P1-P3 and P5 not done: future work in the report |
 
 The original timeline to mid-December no longer applies.
 
@@ -69,6 +69,8 @@ diff py_map.txt pager_map.txt && echo SAME; cat py_checks.txt
 **Check:** `LLAMA_PAGER_BUDGET_MB=1925` on 3B: `pinned 28 of 28`, `layers evicted: 0`, same speed as no budget.
 
 ## T4. Fix ranges read twice (O-12)
+
+**Status 2026-12-01:** code done as described below (D-78), with `LLAMA_PAGER_DEDUP=0` to turn it off for the comparison. Measured in E20 (`results/e20_dedup/summary.txt`, D-80): with the fix the pager reads what it installs; 8B 1.28x faster with 1 worker, 1.05x with 3, 1.14x at 500 MB/s; all output identical.
 
 **Why:** when a fault lands on a range that's still queued to load ahead (not yet being loaded), the fault reads it, and the queued job reads it again later. A3 measured 94.5 GB read for 76 GB installed with 1 worker, 85 GB with 2, 77 GB with 3.
 
@@ -161,6 +163,8 @@ Either would be a good extension (O-6).
 All numbers are from a VCL virtual machine whose disk is served at memory speed. E5 capped disk reads to imitate a slower disk: at 500 MB/s both systems are limited by the disk, and the pager's lead falls to the ratio of bytes read (1.63x, from 2.29x with no cap). A few key runs on bare metal would make the report stronger, if a machine is available.
 
 ### P4. Known race: a range loaded for a layer that was just evicted
+**Status 2026-12-01:** code done as suggested below, for faults as well as loading ahead (D-79). The counter "ranges dropped after a late load" shows how often it acts. E20: mostly the double reads of T4 (515 per run at 500 MB/s with T4's fix off); with T4's fix on, 0-2.4 per run.
+
 If a worker is loading a range (ahead or for a fault) while another worker evicts that layer, the pages are installed after the eviction and stay until the layer is evicted again (D-56, D-61). At most one chunk per worker; never seen in the counters. Fix if needed: after a loaded-ahead range finishes, check under the lock whether its layer is still in `g->loaded`, and if not, `madvise(MADV_DONTNEED)` that range (rounded inward).
 
 ### P5. Robustness

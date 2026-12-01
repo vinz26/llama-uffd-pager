@@ -486,7 +486,7 @@ Replaced by D-70.
 - Date: 2026-11-01
 - Decision: a mutex covers find_span, the "layer started" check, eviction (including madvise), cutting the range, and the in-flight list. pread and UFFDIO_COPY run outside it.
 - Why: without it, two workers could both see the buffer full and drop two layers, or add the same layer twice.
-- Trade-off accepted: madvise runs under the lock, so other workers wait for it (eviction was 3-5% of the handler's time). Known race, not seen: a worker still loading part of a layer that another worker has just evicted installs its pages after the eviction; they stay until that layer is evicted again (at most one chunk per worker; inferred).
+- Trade-off accepted: madvise runs under the lock, so other workers wait for it (eviction was 3-5% of the handler's time). Known race, not seen: a worker still loading part of a layer that another worker has just evicted installs its pages after the eviction; they stay until that layer is evicted again (at most one chunk per worker; inferred). Fixed 2026-12-01 by D-79.
 - Source: while building
 
 ### D-57: A fault on a range that's already being loaded waits for that load (partly replaced by D-65)
@@ -535,7 +535,7 @@ Replaced by D-70.
 - Decision: when compute reaches streamed layer l, keep l and the next `BUFFER - 1` streamed layers (in compute order, wrapping to layer 0 for the next token), evict every other streamed layer, and queue the new ones as chunk-sized ranges on the same grid as fault reads. Workers take queued ranges only when no fault is waiting. An eventfd wakes idle workers when ranges are queued. `LLAMA_PAGER_AHEAD=0` keeps the old behaviour (load on fault, drop the oldest).
 - Why: A2 showed workers sit idle because work only arrives with faults, so compute and loading take turns. With BUFFER = 2 this is exactly the proposal's buffer: one layer in use, one loading.
 - Other options: a separate prefetch thread (the workers are already idle most of the time); loading two or more layers ahead (that's BUFFER = 3+, experiment A5).
-- Trade-off accepted: a range being loaded for a layer that gets evicted meanwhile is installed after the eviction (at most one chunk per worker, until that layer is evicted again; inferred, not seen). At the end of a run the last layer loaded ahead is wasted.
+- Trade-off accepted: a range being loaded for a layer that gets evicted meanwhile is installed after the eviction (at most one chunk per worker, until that layer is evicted again; inferred, not seen). Fixed 2026-12-01 by D-79. At the end of a run the last layer loaded ahead is wasted.
 - Source: while building
 
 ### D-62: Tripwires: leave each piece's first whole page out of loading ahead (resolves O-1)
@@ -668,6 +668,36 @@ Replaced by D-70.
 - Trade-off accepted: about 6 hours of machine time. The swap file is on the same virtual disk and may perform differently from VCL-3's swap partition, so swap numbers aren't comparable across machines.
 - Source: while building
 
+### D-78: A fault takes the queued ranges it reads off the queue (resolves O-12)
+- Date: 2026-12-01
+- Decision: in `handle_fault`, under the lock and just before the range goes into `in_flight`, remove every queued load-ahead job that lies wholly inside the fault's range `[off, end)`. Count them (`skipped`, printed at exit as "queued ranges a fault read first"). `LLAMA_PAGER_DEDUP=0` turns this off, so the old behaviour can be measured with the same build (E20).
+- Why: when compute reaches a layer before loading ahead has finished it, compute faults on ranges still in the queue. The fault reads the range, and later the queued job reads it again; its UFFDIO_COPY then finds every page already there. A3 measured 94.5 GB read for 76 GB installed with 1 worker, 85.4 with 2, 77.4 with 3. On a capped disk (E6) the pager also read more than with no cap, possibly for this reason (not tested yet).
+- Why "wholly inside" is enough: within a piece, fault ranges and queued ranges are cut on the same chunk grid, and the fault's range is cut to the same piece. So a queued range of that piece is either inside the fault's range or apart from it. The only partial overlap is a piece's last page when it is shared with the next span (D-45); that job is left in the queue and reads one page twice at most.
+- Other options: have the fault take the queued job and serve exactly its range (same effect, but the fault's own range can be bigger, from the piece's start); check the queue in `take_job` against pages already present with `mincore` (a system call per job, and it can't see a fault that is still reading).
+- Trade-off accepted: one pass over the queue per fault, under the lock (at most about 40 jobs with a 2-layer buffer; tripwire faults are one page and remove nothing). `LLAMA_PAGER_DEDUP` adds a setting that only exists for the experiment.
+- Result (E20, 5 rounds, 2026-12-01): with the fix every setting reads what it installs (within 0.1 GB). Extra reads removed per run: 8B 39.7 GB with 1 worker, 8.8 GB with 3, 17.6 GB at 500 MB/s; 3B 16.4 / 9.0 / 1.7 GB with 1 / 2 / 3 workers. Faster: 8B 1.28x (1 worker), 1.05x (3 workers, the default), 1.14x at 500 MB/s; 3B 1.15x / 1.08x / 1.01x. This was E6's extra reads under a cap.
+- Source: while building
+
+### D-79: Drop a range again if its layer was evicted while it loaded (fixes the known race in D-56 and D-61)
+- Date: 2026-12-01
+- Decision: after a worker installs a range of a streamed layer (a queued job or a fault), it takes the lock and checks whether that layer is still in `loaded`. If not, the layer was evicted while the range was being read, so the worker drops the range again with `MADV_DONTNEED`, rounded inward to the layer's pieces like `evict()` (shared edge pages stay, D-45). Counted as "ranges dropped after a late load". `evict()` now uses the same helper, `drop_pages()`.
+- Why: before, such pages stayed in memory until the layer was evicted again: up to one chunk (8 MB) per worker above the budget. Under `MemorySwapMax=0` and a tight limit that could get the process killed. It was never seen in the counters on the fast VCL disk, but it becomes likelier when reads are slow (E6's capped disk).
+- Why the check is right: a range is only taken while its layer is in `loaded` (eviction removes the layer's queued jobs, and a fault on a streamed layer adds it to `loaded` under the same lock). So "not in `loaded` now" means it was evicted in between. If it was evicted and then queued again, it's in `loaded` and the pages are wanted, so they stay. The check and the drop run under the lock, so a fault can't start that layer again in between. Dropping is always safe for the output: a dropped page is read from the file again on its next fault.
+- Other options: a generation number per layer, bumped on eviction and compared after the load (more exact, more state); cancel the read (pread can't be cancelled); leave it as a known issue for the report.
+- Trade-off accepted: a `std::find` over `loaded` (2 entries by default) after every load, under the lock; when it fires, one `madvise` under the lock, like eviction (D-56).
+- Result (quick check, 2026-12-01): it acted twice in one 3B run at 50% with 3 workers, so the race does happen; no counter could see it before.
+- Result (E20): most late loads were the double reads of D-78. With D-78 off, 4-41 ranges per run at full disk speed and 515 per run at 500 MB/s; with D-78 on, 0-2.4. None with 1 worker, since the one worker does both the evicting and the loading.
+- Source: while building
+
+### D-80: Measure D-78 and D-79 with one build, old and new behaviour side by side (E20)
+- Date: 2026-12-01
+- Decision: E20 runs one build on one machine, the pager at `-t 3` (its best, E9) with `LLAMA_PAGER_DEDUP=1` and `=0`: 3B at 50% with 1, 2 and 3 workers (A3's setup); 8B at 50% with 1 and 3 workers; 8B at 50% with reads capped at 500 MB/s (E6's setup), 3 workers. Unmodified llama.cpp `-t 4` at 50% for both models, so the new code's speedup can be stated. 5 shuffled rounds, through `sudo systemd-run --uid` (needed for the cap). Records disk reads, MB installed, the two new counters, peak memory, and the output check.
+- Why: read bytes minus installed bytes measures the double reads directly. 1 worker is where A3 saw the most of them. The capped run tests whether D-78 explains E6's extra reads. `LLAMA_PAGER_DEDUP=0` avoids comparing two builds or machines.
+- Other options: compare against A3 and E6 directly (other machines and code); add a switch for D-79 too (it only acts when its counter is above zero, which the logs show).
+- Trade-off accepted: about 2.5 hours of machine time (inferred from earlier run lengths). No switch for D-79, so its effect on speed can't be separated; it is judged from its counter and peak memory.
+- Result: all 70 runs IDENTICAL. Pager with both fixes over unmodified at 50%: 8B 3.16x, 3B 3.34x (D-78 off: 3.02x, 3.30x). `results/e20_dedup/summary.txt`.
+- Source: while building
+
 ### Grid results
 - E1, the first 8B result (2026-11-06, 3 rounds, all IDENTICAL), at the 50% limit: normal 4863, pager 1962 ms per token (2.48x).
 - Grid (2026-11-06 to 11-07, 108 runs on one machine, all IDENTICAL): **8B at 50%: normal 4630, pager 1729 ms per token (2.68x). The proposal's success test is met.**
@@ -697,7 +727,7 @@ Replaced by D-70.
 - **O-8:** ~~store each layer as a list of contiguous pieces instead of one [start, end) range (needed because of layer 20), and count shared pages between neighbours in file order.~~ Done 2026-10-29: D-37, D-38, D-39.
 - **O-9:** ~~what eviction does with a piece's shared first and last page: leave them in memory (up to 2 extra pages per piece, 8 KB) or drop them and let the neighbour fault them back. Decide when eviction is built.~~ Resolved 2026-10-29: leave them (D-45).
 - **O-10:** the single handler thread serves about 1.5 GB/s even when the file is in RAM (pread + memset + UFFDIO_COPY, 256 KB at a time; test 2), and about 0.84 GB/s under the limit even with 4 MB reads (test 4). Bigger reads barely help, so per-fault cost isn't the main problem. Measured 2026-11-01 (D-51): one handler thread doing all the kernel work; over half of it is page-cache overhead from ordinary pread. Proposed order (not decided): (1) O_DIRECT reads, which skip the page cache (no adding, charging, reclaiming or copying out); (2) several worker threads, to spread the reads and UFFDIO_COPY over the idle CPUs; (3) loading ahead; (4) maybe UFFDIO_MOVE (newer kernels; check 6.8 has it) to move pages into the region instead of copying them. Update 2026-11-01: (1) done (D-52), 1.22x faster than normal with 4 MB reads. Now the handler waits on the disk one read at a time, and UFFDIO_COPY's copy is its biggest CPU cost. Update after A2: (2) done, small gain; the disk turned out not to be the limit (fio: 12-25 GB/s). The remaining cost is UFFDIO_COPY's copy plus compute and loading taking turns. Next: (3) loading ahead. Later, to remove the copy itself: UFFDIO_MOVE, or the minor-fault mode (weights in a memfd, installed with UFFDIO_CONTINUE without copying).
-- **O-12:** a fault on a range that's queued to load ahead (not yet in flight) loads it, and the queued job reads it again later. Fix: when a fault's range matches a queued job, remove the job (or have the fault take it). Wasted 18 GB per run with 1 worker, 1.4 GB with 3 (A3). Update 2026-11-07: not fixed, cut for the deadline (D-68); report it as a known issue.
+- **O-12:** (Resolved 2026-12-01: D-78, measured in E20.) a fault on a range that's queued to load ahead (not yet in flight) loads it, and the queued job reads it again later. Fix: when a fault's range matches a queued job, remove the job (or have the fault take it). Wasted 18 GB per run with 1 worker, 1.4 GB with 3 (A3). Update 2026-11-07: not fixed, cut for the deadline (D-68); report it as a known issue.
 - **O-13:** ~~at a 100% budget `plan_budget` still reserves the streaming buffer, so it can't pin every layer (3B: 308 + 122 + 1610 = 2040 MB needed vs 1918 MB of weights) and keeps streaming some. Fix: if the budget covers all weights, pin everything with no buffer (`NEXT_TASKS.md` T3).~~ Resolved 2026-11-06: D-66.
 - **O-14:** ~~which "weights" the budget percentages refer to. So far 50% = 962 MB = half of the 1925 MB region (the whole file, header included); the tensors are 1918 MB. Under 0.5% apart; pick one for the grid and say so in the report.~~ Resolved 2026-11-06: the whole file (D-67).
 - **O-11:** (resolved 2026-11-01: 8 MB, D-59) default chunk size. 256 KB now; with O_DIRECT, 4 MB was much faster (842 vs 1334 ms per token). Try 8 and 16 MB, then set the default. Bigger chunks don't break the budget, since reads are cut at span edges (D-46).

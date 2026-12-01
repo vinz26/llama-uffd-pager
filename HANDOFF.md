@@ -1,6 +1,6 @@
 # Handoff: where the project is and how to carry on
 
-Last updated 2026-11-18 (new experiments E12-E19 on VCL-6, hints baseline built, 15-minute deck). Read this first; it points to everything else. For the newest work, section 1b below is current; `PLAN.md`'s status predates it.
+Last updated 2026-12-01 (two pager fixes, D-78 and D-79, measured in E20 on VCL-7). Before that 2026-11-18 (new experiments E12-E19 on VCL-6, hints baseline built, 15-minute deck). Read this first; it points to everything else. For the newest work, section 1b below is current; `PLAN.md`'s status predates it.
 
 ## 1. Where things stand
 
@@ -89,10 +89,17 @@ The machine and every change are recorded in `results/environment_vcl_152.7.176.
 | E15 | time spent waiting in page faults, one bpftrace probe for every system (D-76) | runs done, not summarized yet | |
 | E18 | pinned layers spread vs bunched, `LLAMA_PAGER_PIN` (D-74) | runs done, not summarized yet | |
 | E19 | final grid: 6 systems x 5 limits x 2 models, 5 rounds (swap 3) (D-77) | partial: logs copied up to round 3 (2026-11-17 23:49), not summarized | |
+| E20 | the two fixes below, each fix's old and new behaviour in one session (D-80) | done (VCL-7, 2026-12-01 08:36-10:14 EST) | all 70 identical; with the fix reads = installed; 8B 1.05x faster (3 workers), 1.28x (1 worker), 1.14x at 500 MB/s; pager vs unmodified at 50%: 8B 3.16x, 3B 3.34x |
 
 The queue runs in tmux session `queue` on VCL-6 (`results/queue_e15_e19.sh`; resumable). Logs are copied to `results/<exp>/runs/` from the Mac. The 15-minute deck (`results/presentation/deck_v3/`) includes E13 and E14 (slides 2, 20 and 21 of 22, no backup slides); E15-E19 aren't in it yet.
 
 Code changes: the hints baseline in `pager/llama-pager.cpp` (installer now also patches `src/llama-context.cpp`; tests updated, all pass on b11744), `LLAMA_PAGER_PIN` in `plan_budget()`, `setup.sh` builds only `llama-completion` (the full build now fails in llama.cpp's web-UI download, D-71). Committed on 2026-11-18.
+
+**New on 2026-12-01** (built on VCL-7, `152.7.177.150`, installer tests pass; quick check in `results/e20_dedup/check/`, all output identical):
+- **D-78, ranges read twice (T4, O-12):** a fault now takes the queued load-ahead ranges it reads off the queue. `LLAMA_PAGER_DEDUP=0` restores the old behaviour, for E20 only.
+- **D-79, the known race (P4):** a range whose layer was evicted while it loaded is dropped again (`drop_if_evicted()`), so it can't sit above the budget.
+- Both print a new line at exit: `[pager] queued ranges a fault read first: N, ranges dropped after a late load: M`.
+- E20 is done (`results/e20_dedup/summary.txt`). VCL-7 is recorded in `results/environment_vcl_152.7.177.150.txt`; the Mac's `~/.ssh/id_ed25519_vcl` key is installed on it.
 
 ## 2. Set up a machine for the project (about 15 minutes)
 
@@ -187,8 +194,8 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 
 0. **Finish the queue on VCL-6** (section 1b), then summarize E15, E17-E19 and add them to the deck.
 1. **The report** (T10). The findings are in `results.md`, every experiment in `results/README.md`, and the figures in `results/charts/` (`python3 scripts/make_charts.py` remakes them). The report must state the limits listed in `PLAN.md`.
-2. **Cut for the deadline** (D-68), now partly done: the hints baseline (T5) is built and measured (D-73, E14); placement of pinned layers (part of T7) is E18. Still open: the fix for ranges read twice (T4, O-12), the buffer and read-size sweeps (rest of T7), `token_embd` on demand (T2).
-3. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, a known race, robustness. (Huge pages, P6, were done: no gain, D-69.)
+2. **Cut for the deadline** (D-68), now partly done: the hints baseline (T5) is built and measured (D-73, E14); placement of pinned layers (part of T7) is E18. The fix for ranges read twice (T4, O-12) and the race (P4) are done (D-78, D-79, measured in E20). Still open: the buffer and read-size sweeps (rest of T7), `token_embd` on demand (T2).
+3. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, robustness. (Huge pages, P6, were done: no gain, D-69. The race, P4, is fixed by D-79.)
 
 ## 8. Where things are
 

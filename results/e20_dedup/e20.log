@@ -1,0 +1,76 @@
+vclvm177-150.vcl.ncsu.edu
+6.8.0-149-generic
+Tue Dec  1 08:35:56 EST 2026
+device: /dev/mapper/ubuntu-root
+08:36:33 8b_pager_w3_d1_none_r1 exit=0 seconds=37 read_MB=128837 installed_MB=128795 eval="761.98 ms per token" output=IDENTICAL peak_KB=2187348 skipped=1252 late_drops=0
+08:41:43 8b_pager_w3_d0_500_r1 exit=0 seconds=310 read_MB=147506 installed_MB=128853 eval="6654.31 ms per token" output=IDENTICAL peak_KB=2146440 skipped=0 late_drops=546
+08:42:07 3b_pager_w3_d1_none_r1 exit=0 seconds=23 read_MB=76061 installed_MB=76024 eval="330.26 ms per token" output=IDENTICAL peak_KB=1074212 skipped=320 late_drops=1
+08:43:11 8b_pager_w1_d1_none_r1 exit=0 seconds=64 read_MB=128837 installed_MB=128726 eval="1364.15 ms per token" output=IDENTICAL peak_KB=2129664 skipped=3972 late_drops=0
+08:43:34 3b_pager_w3_d0_none_r1 exit=0 seconds=23 read_MB=77729 installed_MB=76025 eval="327.80 ms per token" output=IDENTICAL peak_KB=1074316 skipped=0 late_drops=5
+08:44:55 8b_pager_w1_d0_none_r1 exit=0 seconds=81 read_MB=169641 installed_MB=128686 eval="1716.39 ms per token" output=IDENTICAL peak_KB=2129972 skipped=0 late_drops=0
+08:49:26 8b_pager_w3_d1_500_r1 exit=0 seconds=271 read_MB=128856 installed_MB=128726 eval="5790.47 ms per token" output=IDENTICAL peak_KB=2163624 skipped=2047 late_drops=0
+08:50:11 3b_pager_w1_d1_none_r1 exit=0 seconds=45 read_MB=76064 installed_MB=76015 eval="665.05 ms per token" output=IDENTICAL peak_KB=1057560 skipped=3559 late_drops=0
+08:51:23 3b_normal_none_r1 exit=0 seconds=72 read_MB=126738 installed_MB= eval="1075.64 ms per token" output=IDENTICAL peak_KB=1154520 skipped= late_drops=
+08:52:08 3b_pager_w1_d0_none_r1 exit=0 seconds=45 read_MB=92806 installed_MB=75991 eval="672.21 ms per token" output=IDENTICAL peak_KB=1057728 skipped=0 late_drops=0
+08:54:03 8b_normal_none_r1 exit=0 seconds=115 read_MB=207480 installed_MB= eval="2378.54 ms per token" output=IDENTICAL peak_KB=2579044 skipped= late_drops=
+08:54:42 8b_pager_w3_d0_none_r1 exit=0 seconds=39 read_MB=137749 installed_MB=128795 eval="790.46 ms per token" output=IDENTICAL peak_KB=2187576 skipped=0 late_drops=5
+08:55:10 3b_pager_w2_d0_none_r1 exit=0 seconds=28 read_MB=85856 installed_MB=76027 eval="411.52 ms per token" output=IDENTICAL peak_KB=1066252 skipped=0 late_drops=47
+08:55:36 3b_pager_w2_d1_none_r1 exit=0 seconds=26 read_MB=76067 installed_MB=76024 eval="367.48 ms per token" output=IDENTICAL peak_KB=1066248 skipped=896 late_drops=0
+08:57:00 8b_pager_w1_d0_none_r2 exit=0 seconds=84 read_MB=169432 installed_MB=128678 eval="1788.86 ms per token" output=IDENTICAL peak_KB=2129940 skipped=0 late_drops=0
+08:57:27 3b_pager_w2_d0_none_r2 exit=0 seconds=27 read_MB=84696 installed_MB=76027 eval="390.82 ms per token" output=IDENTICAL peak_KB=1066108 skipped=0 late_drops=28
+08:58:35 8b_pager_w1_d1_none_r2 exit=0 seconds=68 read_MB=128853 installed_MB=128702 eval="1437.56 ms per token" output=IDENTICAL peak_KB=2129852 skipped=4014 late_drops=0
+09:03:43 8b_pager_w3_d0_500_r2 exit=0 seconds=308 read_MB=146523 installed_MB=128704 eval="6604.07 ms per token" output=IDENTICAL peak_KB=2146348 skipped=0 late_drops=479
+09:04:19 3b_pager_w1_d1_none_r2 exit=0 seconds=36 read_MB=76067 installed_MB=76023 eval="536.80 ms per token" output=IDENTICAL peak_KB=1057432 skipped=3344 late_drops=0
+09:04:58 8b_pager_w3_d0_none_r2 exit=0 seconds=39 read_MB=137693 installed_MB=128795 eval="788.85 ms per token" output=IDENTICAL peak_KB=2187256 skipped=0 late_drops=4
+09:05:44 3b_pager_w1_d0_none_r2 exit=0 seconds=46 read_MB=92681 installed_MB=76007 eval="682.48 ms per token" output=IDENTICAL peak_KB=1057604 skipped=0 late_drops=0
+09:06:07 3b_pager_w3_d1_none_r2 exit=0 seconds=23 read_MB=76072 installed_MB=76024 eval="328.41 ms per token" output=IDENTICAL peak_KB=1074404 skipped=178 late_drops=3
+09:06:44 8b_pager_w3_d1_none_r2 exit=0 seconds=37 read_MB=128837 installed_MB=128795 eval="746.27 ms per token" output=IDENTICAL peak_KB=2187420 skipped=1067 late_drops=0
+09:08:43 8b_normal_none_r2 exit=0 seconds=119 read_MB=207502 installed_MB= eval="2486.78 ms per token" output=IDENTICAL peak_KB=2579052 skipped= late_drops=
+09:09:10 3b_pager_w2_d1_none_r2 exit=0 seconds=27 read_MB=76063 installed_MB=76024 eval="380.69 ms per token" output=IDENTICAL peak_KB=1066108 skipped=1063 late_drops=0
+09:10:24 3b_normal_none_r2 exit=0 seconds=74 read_MB=126549 installed_MB= eval="1106.90 ms per token" output=IDENTICAL peak_KB=1154524 skipped= late_drops=
+09:10:48 3b_pager_w3_d0_none_r2 exit=0 seconds=24 read_MB=77947 installed_MB=76024 eval="345.95 ms per token" output=IDENTICAL peak_KB=1074380 skipped=0 late_drops=3
+09:15:19 8b_pager_w3_d1_500_r2 exit=0 seconds=271 read_MB=128857 installed_MB=128726 eval="5792.50 ms per token" output=IDENTICAL peak_KB=2175372 skipped=2100 late_drops=0
+09:16:03 3b_pager_w1_d0_none_r3 exit=0 seconds=44 read_MB=92828 installed_MB=76007 eval="650.22 ms per token" output=IDENTICAL peak_KB=1057880 skipped=0 late_drops=0
+09:16:28 3b_pager_w2_d1_none_r3 exit=0 seconds=25 read_MB=76066 installed_MB=76024 eval="360.43 ms per token" output=IDENTICAL peak_KB=1066124 skipped=769 late_drops=0
+09:17:06 8b_pager_w3_d0_none_r3 exit=0 seconds=38 read_MB=137487 installed_MB=128795 eval="779.56 ms per token" output=IDENTICAL peak_KB=2187408 skipped=0 late_drops=5
+09:17:44 8b_pager_w3_d1_none_r3 exit=0 seconds=38 read_MB=128841 installed_MB=128795 eval="766.49 ms per token" output=IDENTICAL peak_KB=2187404 skipped=1093 late_drops=0
+09:18:09 3b_pager_w3_d1_none_r3 exit=0 seconds=25 read_MB=76080 installed_MB=76024 eval="342.16 ms per token" output=IDENTICAL peak_KB=1074268 skipped=210 late_drops=2
+09:23:17 8b_pager_w3_d0_500_r3 exit=0 seconds=308 read_MB=146774 installed_MB=128716 eval="6622.45 ms per token" output=IDENTICAL peak_KB=2146172 skipped=0 late_drops=537
+09:27:48 8b_pager_w3_d1_500_r3 exit=0 seconds=271 read_MB=128855 installed_MB=128726 eval="5790.44 ms per token" output=IDENTICAL peak_KB=2165780 skipped=2043 late_drops=0
+09:28:51 8b_pager_w1_d1_none_r3 exit=0 seconds=62 read_MB=128841 installed_MB=128750 eval="1329.23 ms per token" output=IDENTICAL peak_KB=2129784 skipped=3994 late_drops=0
+09:29:29 3b_pager_w1_d1_none_r3 exit=0 seconds=37 read_MB=76065 installed_MB=76024 eval="550.66 ms per token" output=IDENTICAL peak_KB=1057676 skipped=3297 late_drops=0
+09:30:43 3b_normal_none_r3 exit=0 seconds=74 read_MB=126547 installed_MB= eval="1092.68 ms per token" output=IDENTICAL peak_KB=1154460 skipped= late_drops=
+09:32:03 8b_pager_w1_d0_none_r3 exit=0 seconds=80 read_MB=169823 installed_MB=128686 eval="1694.50 ms per token" output=IDENTICAL peak_KB=2129868 skipped=0 late_drops=0
+09:32:27 3b_pager_w3_d0_none_r3 exit=0 seconds=24 read_MB=77721 installed_MB=76024 eval="341.62 ms per token" output=IDENTICAL peak_KB=1074456 skipped=0 late_drops=5
+09:32:55 3b_pager_w2_d0_none_r3 exit=0 seconds=28 read_MB=85643 installed_MB=76025 eval="414.76 ms per token" output=IDENTICAL peak_KB=1065932 skipped=0 late_drops=40
+09:34:46 8b_normal_none_r3 exit=0 seconds=111 read_MB=207483 installed_MB= eval="2312.38 ms per token" output=IDENTICAL peak_KB=2579048 skipped= late_drops=
+09:35:32 3b_pager_w1_d0_none_r4 exit=0 seconds=45 read_MB=92781 installed_MB=75991 eval="680.72 ms per token" output=IDENTICAL peak_KB=1057840 skipped=0 late_drops=0
+09:40:39 8b_pager_w3_d0_500_r4 exit=0 seconds=307 read_MB=145884 installed_MB=128680 eval="6574.87 ms per token" output=IDENTICAL peak_KB=2145924 skipped=0 late_drops=458
+09:41:03 3b_pager_w3_d0_none_r4 exit=0 seconds=23 read_MB=77823 installed_MB=76024 eval="329.09 ms per token" output=IDENTICAL peak_KB=1074464 skipped=0 late_drops=5
+09:42:58 8b_normal_none_r4 exit=0 seconds=115 read_MB=207481 installed_MB= eval="2384.09 ms per token" output=IDENTICAL peak_KB=2579176 skipped= late_drops=
+09:44:05 8b_pager_w1_d1_none_r4 exit=0 seconds=67 read_MB=128836 installed_MB=128718 eval="1405.42 ms per token" output=IDENTICAL peak_KB=2129640 skipped=3977 late_drops=0
+09:44:31 3b_pager_w2_d1_none_r4 exit=0 seconds=26 read_MB=76063 installed_MB=76024 eval="386.20 ms per token" output=IDENTICAL peak_KB=1065940 skipped=1068 late_drops=0
+09:45:44 3b_normal_none_r4 exit=0 seconds=73 read_MB=126619 installed_MB= eval="1087.62 ms per token" output=IDENTICAL peak_KB=1154056 skipped= late_drops=
+09:47:06 8b_pager_w1_d0_none_r4 exit=0 seconds=81 read_MB=169399 installed_MB=128678 eval="1739.86 ms per token" output=IDENTICAL peak_KB=2129800 skipped=0 late_drops=0
+09:51:37 8b_pager_w3_d1_500_r4 exit=0 seconds=271 read_MB=128854 installed_MB=128726 eval="5792.66 ms per token" output=IDENTICAL peak_KB=2148756 skipped=2026 late_drops=0
+09:52:14 8b_pager_w3_d1_none_r4 exit=0 seconds=37 read_MB=128836 installed_MB=128795 eval="737.24 ms per token" output=IDENTICAL peak_KB=2187240 skipped=1133 late_drops=0
+09:52:41 3b_pager_w2_d0_none_r4 exit=0 seconds=27 read_MB=85147 installed_MB=76031 eval="394.06 ms per token" output=IDENTICAL peak_KB=1066104 skipped=0 late_drops=58
+09:53:20 3b_pager_w1_d1_none_r4 exit=0 seconds=39 read_MB=76065 installed_MB=76023 eval="569.91 ms per token" output=IDENTICAL peak_KB=1057804 skipped=3361 late_drops=0
+09:53:59 8b_pager_w3_d0_none_r4 exit=0 seconds=39 read_MB=137772 installed_MB=128795 eval="805.17 ms per token" output=IDENTICAL peak_KB=2187424 skipped=0 late_drops=4
+09:54:22 3b_pager_w3_d1_none_r4 exit=0 seconds=22 read_MB=76063 installed_MB=76024 eval="318.94 ms per token" output=IDENTICAL peak_KB=1074248 skipped=222 late_drops=3
+09:54:58 8b_pager_w3_d1_none_r5 exit=0 seconds=36 read_MB=128835 installed_MB=128795 eval="742.31 ms per token" output=IDENTICAL peak_KB=2187392 skipped=1100 late_drops=0
+09:56:49 8b_normal_none_r5 exit=0 seconds=111 read_MB=207478 installed_MB= eval="2305.52 ms per token" output=IDENTICAL peak_KB=2579052 skipped= late_drops=
+09:58:26 8b_pager_w1_d0_none_r5 exit=0 seconds=97 read_MB=168597 installed_MB=128670 eval="2059.18 ms per token" output=IDENTICAL peak_KB=2129780 skipped=0 late_drops=0
+10:02:57 8b_pager_w3_d1_500_r5 exit=0 seconds=271 read_MB=128794 installed_MB=128678 eval="5788.23 ms per token" output=IDENTICAL peak_KB=2170624 skipped=1969 late_drops=0
+10:08:07 8b_pager_w3_d0_500_r5 exit=0 seconds=309 read_MB=147074 installed_MB=128736 eval="6633.75 ms per token" output=IDENTICAL peak_KB=2146428 skipped=0 late_drops=554
+10:09:17 8b_pager_w1_d1_none_r5 exit=0 seconds=70 read_MB=128839 installed_MB=128726 eval="1485.00 ms per token" output=IDENTICAL peak_KB=2130088 skipped=4026 late_drops=0
+10:09:40 3b_pager_w3_d0_none_r5 exit=0 seconds=22 read_MB=77652 installed_MB=76024 eval="321.53 ms per token" output=IDENTICAL peak_KB=1074344 skipped=0 late_drops=5
+10:10:05 3b_pager_w2_d1_none_r5 exit=0 seconds=25 read_MB=76064 installed_MB=76024 eval="365.02 ms per token" output=IDENTICAL peak_KB=1066200 skipped=902 late_drops=0
+10:10:43 8b_pager_w3_d0_none_r5 exit=0 seconds=38 read_MB=138530 installed_MB=128795 eval="771.29 ms per token" output=IDENTICAL peak_KB=2187504 skipped=0 late_drops=2
+10:11:24 3b_pager_w1_d0_none_r5 exit=0 seconds=41 read_MB=92760 installed_MB=75999 eval="613.64 ms per token" output=IDENTICAL peak_KB=1057988 skipped=0 late_drops=0
+10:11:47 3b_pager_w3_d1_none_r5 exit=0 seconds=23 read_MB=76071 installed_MB=76024 eval="325.75 ms per token" output=IDENTICAL peak_KB=1074380 skipped=210 late_drops=3
+10:12:25 3b_pager_w1_d1_none_r5 exit=0 seconds=38 read_MB=76065 installed_MB=76007 eval="557.44 ms per token" output=IDENTICAL peak_KB=1057548 skipped=3474 late_drops=0
+10:13:40 3b_normal_none_r5 exit=0 seconds=75 read_MB=126541 installed_MB= eval="1131.25 ms per token" output=IDENTICAL peak_KB=1154636 skipped= late_drops=
+10:14:08 3b_pager_w2_d0_none_r5 exit=0 seconds=27 read_MB=84684 installed_MB=76026 eval="403.10 ms per token" output=IDENTICAL peak_KB=1065948 skipped=0 late_drops=30
+Tue Dec  1 10:14:08 EST 2026
+ALL DONE
