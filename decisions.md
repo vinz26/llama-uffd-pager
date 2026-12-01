@@ -733,6 +733,15 @@ Replaced by D-70.
 - Other options: a separate SUBMISSION.md (the instructions name the README).
 - Trade-off accepted: a longer README.
 - Source: while building
+- Update 2026-12-01: the per-machine table was removed by D-85.
+
+### D-85: README rewritten in plain language, with more tables and diagrams
+- Date: 2026-12-01
+- Decision: README.md was rewritten with short sentences and no filler. Dense paragraphs became tables (budget split, how we measured, why the pager is faster, the parts of the memory-limit command, the tests). A sequence diagram shows the tripwire. The table of machines 1-7 was replaced by a pointer to the machines table in `results/README.md`. "Avoiding wasted work" was cut to two sentences, and "Repository layout" was removed because "Our code" covers it. All numbers and the required sections are unchanged.
+- Why: the user found the README hard to read and said it sounded machine-written. The professor's rubric only requires the sections, not the extra detail.
+- Other options: keep the per-machine table (it repeated `results/README.md`).
+- Trade-off accepted: less detail in the README itself. The details are still in `results/`.
+- Source: user request
 
 ### Grid results
 - E1, the first 8B result (2026-11-06, 3 rounds, all IDENTICAL), at the 50% limit: normal 4863, pager 1962 ms per token (2.48x).
