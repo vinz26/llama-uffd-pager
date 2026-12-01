@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn a grid folder into one CSV and a summary table.
 
-    python3 scripts/collect.py ~/grid results/grid/grid.csv
+    python3 scripts/collect.py ~/grid results/first_grid/grid.csv
 
 Status of a run:
   ok         finished, and the output matches the model's no-limit unmodified run

@@ -1,0 +1,6 @@
+setting     runs  mean ms   sd ms  best ms  median ms  read GB  identical
+workers_3      3    1111.9     47.1    1072.8     1098.7     76.0  3/3
+unmodified     3    1831.6     22.9    1814.4     1822.8    126.7  3/3
+first          3    2394.3     50.5    2346.4     2389.4     76.3  3/3
+direct_8mb     3    1075.3     19.5    1052.8     1084.4     76.0  3/3
+ahead          3     697.5     78.7     606.7      739.7     76.5  3/3

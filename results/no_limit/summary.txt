@@ -1,0 +1,7 @@
+setting    runs  mean ms   sd ms  best ms  median ms  read GB  identical
+8b_pager      5     464.4    290.7     244.4      336.3      4.5  5/5
+3b_anon       5     216.8    144.5     107.9      124.9      1.9  5/5
+8b_normal     5     333.3    105.9     242.1      304.0      4.7  5/5
+3b_normal     5     146.2     78.7     109.8      111.6      1.9  5/5
+8b_anon       5     389.0    132.7     244.3      348.4      4.7  5/5
+3b_pager      5     158.9     50.6     121.7      139.6      2.0  5/5

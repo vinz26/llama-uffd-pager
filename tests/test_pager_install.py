@@ -97,7 +97,7 @@ class PagerInstallTest(unittest.TestCase):
         (self.src / "llama-context.cpp").write_bytes(self.upstream["llama-context.cpp"])
         (self.src / "CMakeLists.txt").write_bytes(self.upstream["CMakeLists.txt"])
         (self.src / "llama-pager.cpp").unlink()
-        old_header = REPO / "results" / "e11_threads" / "llama-pager.h"
+        old_header = REPO / "results" / "thread_counts" / "llama-pager.h"   # the header of an old install
         (self.src / "llama-pager.h").write_bytes(old_header.read_bytes())
         self.install()
         self.assert_installed()

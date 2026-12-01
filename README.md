@@ -60,7 +60,7 @@ Every other layer is streamed. It is read once per token and then evicted with `
 
 We ran Llama 3.2 3B (a 2.0 GB file) and Llama 3.1 8B (a 4.9 GB file), both in 4-bit form, on virtual machines with 4 CPUs and 8 GB of memory. Each run is limited with a cgroup to the memory llama.cpp needs besides the weights, plus a share of the model file. It generates 64 tokens after the page cache is cleared.
 
-![Time per generated token at each memory limit for five systems on both models](results/charts/e19_time_per_token.png)
+![Time per generated token at each memory limit for five systems on both models](results/charts/figure5_time_per_token.png)
 
 | Model and limit | Unmodified | Swap | Full kernel hints | Pager | Pager speedup |
 |---|---|---|---|---|---|
@@ -106,6 +106,7 @@ We built on **llama.cpp release [b11744](https://github.com/ggml-org/llama.cpp/t
 | [`pager/llama-pager.h`](pager/llama-pager.h) | The functions llama.cpp calls. |
 | [`pager/apply_pager_patch.py`](pager/apply_pager_patch.py) | The installer. It copies the two files above into llama.cpp and makes the changes listed below. It refuses to touch any llama.cpp version other than b11744. |
 | [`setup.sh`](setup.sh) | Sets up a fresh Ubuntu machine from start to finish. |
+| [`reproduce.sh`](reproduce.sh) | Reruns any experiment from the report, summarizes it and redraws the charts. |
 | [`tests/`](tests/) | A stand-alone `userfaultfd` test, a test of the installer, a separate check of the layer map, and a benchmark of page layouts. |
 | [`scripts/`](scripts/) | Scripts that run the first grid, summarize logs and draw the report's charts. |
 | [`results/`](results/) | One folder per experiment, with its run script, raw logs, summary script and the exact pager source it used. [`results/README.md`](results/README.md) is the index. |
@@ -292,106 +293,80 @@ The `pin` and `stream` modes need a memory-lock limit larger than the pinned lay
 
 ## Reproducing the results
 
+[`reproduce.sh`](reproduce.sh) reruns every scripted experiment in the report. It saves your results in `~/reproduced/`, so they never overwrite ours in `results/`.
+
 ### Requirements
 
 | Requirement | Why |
 |---|---|
-| An Ubuntu 24.04 machine set up with `setup.sh` | The scripts expect the repo in `~/llama-uffd-pager`, llama.cpp in `~/llama.cpp` and the models in `~/models`. |
-| Passwordless `sudo` | The scripts call `sudo -n` to clear the page cache, start each run in its cgroup and cap the disk speed. If `sudo` asks for a password, they stop at the first run. VCL machines have passwordless `sudo`. |
+| An Ubuntu 24.04 machine set up with `setup.sh` | The scripts expect llama.cpp in `~/llama.cpp` and the models in `~/models`. |
+| Passwordless `sudo` | The scripts use `sudo -n` to clear the page cache, start each run in its cgroup and cap the disk speed. VCL machines have this. `reproduce.sh` stops with a clear message if it is missing. |
 | The 8B model | Most experiments use both models. Run `WITH_8B=1 bash setup.sh` to download it. |
-| 4 GB of free swap, for the final grid only | The swap baseline on 8B needs it. `results/queue_e20_e19.sh` adds a 4 GB swap file and then runs the final grid. |
+| 4 GB of free swap, for `final_grid` only | The swap baseline on the 8B model needs it. Without it those runs are skipped and the rest go ahead. To add a swap file, run `sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile`. |
 
-Times depend on the machine and its disk, so expect different times from ours. The speedups should be similar on a machine like ours.
+Times depend on the machine and its disk, so yours will differ from ours. The speedups should be similar on a machine like ours.
 
 ### A ten-minute check of the main result
 
-This runs unmodified llama.cpp and the pager on the 3B model at the 50% limit, then checks that the outputs match.
-
 ```bash
-cd ~/llama.cpp
-M=~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf
-FLAGS="-no-cnv -c 512 -ngl 0 --temp 0 --no-repack -n 64 -p Hello"
-
-sync && sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
-systemd-run --user --scope -p MemoryMax=1128M -p MemorySwapMax=0 \
-    ./build/bin/llama-completion -m $M -t 4 $FLAGS > plain.txt 2> plain.err
-
-sync && sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
-systemd-run --user --scope -p MemoryMax=1128M -p MemorySwapMax=0 \
-    env LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 \
-    ./build/bin/llama-completion -m $M -t 3 $FLAGS > pager.txt 2> pager.err
-
-cmp plain.txt pager.txt && echo "outputs are identical"
-grep " eval time" plain.err pager.err | grep -v prompt
+cd ~/llama-uffd-pager
+bash reproduce.sh check
 ```
 
-The last line prints the time per token of each run. On our machine it was about 1,080 ms for unmodified llama.cpp and 330 ms for the pager.
+This runs unmodified llama.cpp and then the pager on the 3B model at the 50% memory limit. It prints each one's time per token, the speedup, and whether each output matches the reference output in `results/first_grid/`. On our machine the speedup was 3.27x (1,081 against 331 ms per token).
 
 ### Rerunning an experiment
 
-[`results/README.md`](results/README.md) lists every experiment with the part of the report it backs, its run script, where its logs go, its summary script and how long it takes.
+```bash
+cd ~/llama-uffd-pager
+bash reproduce.sh list          # every experiment, the part of the report it backs, and its run time
+tmux new -s repro               # long experiments take hours, so run them inside tmux
+bash reproduce.sh final_grid    # for example, Figure 5 and Tables 4, 6, 9 and 10
+```
 
-1. Start the script in the background from the root of the repository.
-   ```bash
-   cd ~/llama-uffd-pager
-   nohup bash results/e5_slow_disk/e5.sh > ~/e5.log 2>&1 &
-   ```
-2. Summarize the new runs.
-   - Folders with their own `summarize_*.py` script read the `runs/` folder next to it. Copy your runs there first, then run the script.
-     ```bash
-     cp ~/e19/* results/e19_final_grid/runs/
-     python3 results/e19_final_grid/summarize_e19.py
-     ```
-   - The other folders use the shared summary script. Give it your log.
-     ```bash
-     python3 scripts/summarize_log.py ~/e5.log
-     ```
-3. Redraw the charts with `python3 scripts/make_charts.py`. For Figure 6, first copy `~/e2_versions/*.done` into `results/e2_versions/`.
+When the experiment finishes, `reproduce.sh` summarizes it and prints where the summary is. For `final_grid`, your summary is in `~/reproduced/final_grid/summary.txt`, ours is in `results/final_grid/summary.txt`, and your Figure 5 is in `~/reproduced/charts/`.
 
-Copying replaces our runs in your copy of the repository, and `git checkout results/` brings them back. The notes at the end of each `summary.txt` describe our own runs.
+An experiment that stops can be started again with the same command, and it skips the runs that have finished. Each run script keeps its raw runs in a folder in your home directory for this, for example `~/e19`. Delete that folder to start from scratch. `bash reproduce.sh summarize final_grid` summarizes whatever has finished so far.
 
 ## Figures and tables
 
-This section shows where each figure and table in our report comes from. All folders are under `results/`. All raw data is in the repository. The only files left out are the models, which the setup script downloads.
+This table shows where each figure and table in our report comes from. All folders are under `results/`, and each one holds its run script (`run.sh`), its raw output and its summary (`summary.txt`). All raw data is in the repository. The only files left out are the models, which the setup script downloads. `bash reproduce.sh <folder>` reruns any folder that has a `run.sh`.
 
-Each run script writes one log line per run, with the time per token, the data read from disk and whether the output matched. The summary script turns that log into the numbers in the report. A speedup is always the ratio of two means from the summary.
-
-Run the summary scripts from the root of the repository. They need only Python. The chart script also needs matplotlib.
+The summary scripts need only Python. The chart script also needs matplotlib. Run them from the root of the repository, for example:
 
 ```bash
-python3 results/e19_final_grid/summarize_e19.py
-python3 scripts/summarize_log.py results/e5_slow_disk/e5.log
+python3 results/final_grid/summarize.py
+python3 scripts/summarize_log.py results/slow_disk_3b/run.log
 python3 scripts/make_charts.py
 ```
 
-| Figure or table in the report | Data | Run script | Summary or plotting script |
-|---|---|---|---|
-| Figures 1 to 4: diagrams of the problem and the design | none | | |
-| Tables 1, 2, 3, 5, 7 and 17: descriptive tables | none | | |
-| Table 4: the budget split for 3B at 50% | `e19_final_grid/runs/` | `e19.sh` | The pager prints the split at start-up, in each run's `.err` file. |
-| Table 6: limits, budgets and pinned layers | `e19_final_grid/runs/` | `e19.sh` | The same start-up line. The limits follow the rule in [Under a memory limit](#under-a-memory-limit). |
-| Table 8: correctness checks | `e19_final_grid/`, `e20_dedup/`, `e17_correctness/`, `e10_prompts/`, `e3_correctness/`, `grid/` | `e19.sh`, `e20.sh`, `e17.sh`, `e10.sh`, `e3.sh`, `scripts/run_grid.sh` | `summarize_e19.py`, `summarize_e20.py`, `summarize_e17.py`, `scripts/summarize_log.py` (for `e3.log` and `e10.log`) and `scripts/collect.py` |
-| Figure 5: time per token at each memory limit | `e19_final_grid/` | `e19.sh` | `summarize_e19.py` writes `summary.csv`, then `scripts/make_charts.py` draws `charts/e19_time_per_token.png` |
-| Tables 9 and 10: speedups, time and bytes read | `e19_final_grid/` | `e19.sh` | `summarize_e19.py` |
-| Figure 6: time per token as each idea is added | `e2_versions/` | `e2.sh` | `scripts/make_charts.py` draws `charts/e2_versions.png` |
-| Table 11: share of time spent in page faults | `e15_fault_wait/` | `e15.sh` (with bpftrace) | `summarize_e15.py` |
-| Table 12: what each kernel hint does | `e14_hints/` | `e14.sh` | `summarize_e14.py` |
-| Table 13: distance from the lower bound | `e16_lower_bound/`, `e14_hints/` | `e16.sh` | `summarize_e16.py` |
-| Table 14: speedup with disk reads capped | `e5_slow_disk/`, `e6_8b_slow_disk/` | `e5.sh`, `e6.sh` | `scripts/summarize_log.py` on `e5.log` and `e6.log` |
-| Table 15: the fix for ranges read twice | `e20_dedup/` | `e20.sh` | `summarize_e20.py` |
-| Table 16: memory read speed of page layouts | `p6_page_layout/` | `run.sh`, which runs `tests/page_layout_bench.c` | `bench.log` has the best and median speed of each layout in each of five rounds. The table shows the median of the five medians. |
-| Table 18: where each result comes from | none | | |
-| Disk read speed, quoted in Table 5 | `fio_vcl2/` | run by hand with fio | `summary.txt` |
-| Layer map check, quoted in section 3.2 | `milestone3/`, `layer_map_8b/` | run by hand | `tests/check_layer_map.py` |
-| CPU profile of the first pager, quoted in sections 2.6 and 3.4 | `step3/` | `profile/prof.sh` (with perf) | `profile/summary.txt` |
-| First measurement, quoted in section 1.1 | `baseline/` | run by hand, with the output saved in the folder | none |
-| Page-cache trace, quoted in sections 1.1 and 3.5 | `e13_evict_trace/` | `e13.sh` (with bpftrace) | `plot_e13.py` |
-| Read size and worker count, quoted in section 3.4 | `a1_chunk/`, `a3_ahead/` | `a1.sh`, `a3.sh` | `scripts/summarize_log.py` on each folder's log. Each folder's `summary.txt` explains the results. |
-| Thread counts, quoted in section 3.1 | `e9_headline/` | `e9.sh` | `scripts/summarize_log.py` on `e9.log` |
-| Pin placement, quoted in section 3.8 | `e18_pin_place/` | `e18.sh` | `summarize_e18.py` |
-| Noise without a limit, quoted in section 3.9 | `e8_overhead/` | `e8.sh` | `scripts/summarize_log.py` on `e8.log` |
+| Figure or table in the report | Folder | Summary or plotting script |
+|---|---|---|
+| Figures 1 to 4: diagrams of the problem and the design | none | |
+| Tables 1, 2, 3, 5, 7, 17 and 18: descriptive tables | none | |
+| Table 4: the budget split for 3B at 50% | `final_grid/` | The pager prints the split at start-up, in each run's `.err` file in `runs/`. |
+| Table 6: limits, budgets and pinned layers | `final_grid/` | The same start-up line. The limits follow the rule in [Under a memory limit](#under-a-memory-limit). |
+| Table 8: correctness checks | `final_grid/`, `double_read_fix/`, `correctness_final_code/`, `correctness_more_prompts/`, `correctness_long_prompts/`, `first_grid/` | each folder's `summarize.py`, or `scripts/summarize_log.py` on its `run.log`, or `scripts/collect.py` for `first_grid/` |
+| Figure 5: time per token at each memory limit | `final_grid/` | `summarize.py` writes `summary.csv`, then `scripts/make_charts.py` draws `charts/figure5_time_per_token.png` |
+| Tables 9 and 10: speedups, time and bytes read | `final_grid/` | `summarize.py` |
+| Figure 6: time per token as each idea is added | `ideas_one_at_a_time/` | `scripts/make_charts.py` draws `charts/figure6_ideas_one_at_a_time.png` |
+| Table 11: share of time spent in page faults | `page_fault_wait/` | `summarize.py` |
+| Table 12: what each kernel hint does | `kernel_hints/` | `summarize.py` |
+| Table 13: distance from the lower bound | `lower_bound/`, `kernel_hints/` | `lower_bound/summarize.py` |
+| Table 14: speedup with disk reads capped | `slow_disk_3b/`, `slow_disk_8b/` | `scripts/summarize_log.py` on each `run.log` |
+| Table 15: the fix for ranges read twice | `double_read_fix/` | `summarize.py` |
+| Table 16: memory read speed of page layouts | `huge_pages/` | `summarize.py` (the median of the five rounds' medians in `bench.log`) |
+| Disk read speed, quoted in Table 5 | `disk_speed/` | `summary.txt` (fio, run by hand) |
+| First measurement, quoted in section 1.1 | `first_measurement/` | none, run by hand |
+| Page-cache trace, quoted in sections 1.1 and 3.5 | `page_cache_trace/` | `summarize.py` |
+| CPU profile of the first pager, quoted in sections 2.6 and 3.4 | `first_pager_profile/` | `profile/summary.txt` (perf, run by hand with `profile/prof.sh`) |
+| Thread counts, quoted in section 3.1 | `thread_counts/` | `scripts/summarize_log.py` on `run.log` |
+| Layer map check, quoted in section 3.2 | `layer_map_3b/`, `layer_map_8b/` | `tests/check_layer_map.py`, run by hand |
+| Read size and worker count, quoted in section 3.4 | `read_size/`, `worker_count/` | `scripts/summarize_log.py` on each `run.log` |
+| Pin placement, quoted in section 3.8 | `pin_placement/` | `summarize.py` |
+| Noise without a limit, quoted in section 3.9 | `no_limit/` | `scripts/summarize_log.py` on `run.log` |
 
-The tables in this README come from the same data. The main result, the kernel-hints comparison and the other memory limits are from `summarize_e19.py`, and what each idea added is from `e2_versions/`.
+The tables in this README come from the same data. The final grid table is from `final_grid/summary.txt`, and what each idea added is from `ideas_one_at_a_time/summary.txt`.
 
 ## Limitations and future work
 

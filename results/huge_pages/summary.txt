@@ -1,0 +1,7 @@
+Memory read speed of each page layout, GB/s: the median of the medians of each round
+Layout                                    1 thread  4 threads  rounds
+4 KB pages, filled in order                   7.43       35.0       5
+4 KB pages, filled in random order            7.40       27.7       5
+2 MB huge pages                               8.24       35.5       5
+UFFDIO_COPY in 8 MB pieces                    7.89       33.9       5
+UFFDIO_COPY, then MADV_COLLAPSE               7.99       37.9       5

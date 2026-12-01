@@ -1,47 +1,52 @@
 # Results
 
-Each folder holds one experiment: the script that ran it, the raw output of every run, a `summary.txt`, and a copy of the exact pager source it ran with (`llama-pager.h` and `llama-pager.cpp`). The main [README](../README.md#reproducing-the-results) explains how to rerun an experiment.
+Each folder holds one experiment from our report, laid out the same way:
+
+| File | What it is |
+|---|---|
+| `run.sh` | The script that ran the experiment |
+| `run.log` | Its output, with one line per run |
+| `runs/` | The raw output of every run (not every folder has one) |
+| `summarize.py` | Turns the runs into `summary.txt` (where a folder has no `summarize.py`, `../scripts/summarize_log.py` does this from `run.log`) |
+| `summary.txt` | The numbers quoted in the report |
+| `llama-pager.h`, `llama-pager.cpp` | The exact pager source the experiment ran with |
+
+To rerun an experiment, use `reproduce.sh` in the root of the repository (see the main [README](../README.md#reproducing-the-results)). It saves your results in `~/reproduced/<folder>/`, so you can compare them with ours here.
 
 ## Which folder backs which part of the report
 
-The "Logs go to" column is where the run script writes its output on the machine. The "Summary" column is the command that turns those logs into the numbers in the report.
-
-| Report | Folder | What it measures | Run script | Logs go to | Summary | Run time |
-|---|---|---|---|---|---|---|
-| Figure 5, Tables 4, 6, 9 and 10 | `e19_final_grid/` | The final grid: six systems, five memory limits, both models, 264 runs | `e19.sh` | `~/e19` | `summarize_e19.py` | 4.2 h |
-| Tables 8 and 15 | `e20_dedup/` | The fix for ranges read twice, old and new behaviour in one build | `e20.sh` | `~/e20` | `summarize_e20.py` | 1.6 h |
-| Figure 6 | `e2_versions/` | The pager's ideas added one at a time | `e2.sh` | `~/e2_versions` | `../scripts/make_charts.py` | 0.4 h |
-| Table 8 | `e17_correctness/` | The final code on five prompts | `e17.sh` | `~/e17` | `summarize_e17.py` | 1.0 h |
-| Table 8 | `e10_prompts/` | Three more prompts | `e10.sh` | `~/e10_prompts` | `summarize_log.py` | 0.6 h |
-| Table 8 | `e3_correctness/` | Two longer prompts | `e3.sh` | `~/e3_correctness` | `summarize_log.py` | 0.4 h |
-| Table 8 | `grid/` | The first grid: three systems at every limit | `../scripts/run_grid.sh` | `~/grid` | `../scripts/collect.py` | not recorded |
-| Table 11 | `e15_fault_wait/` | Time compute threads spend in page faults (bpftrace) | `e15.sh` | `~/e15` | `summarize_e15.py` | 0.3 h |
-| Table 12 | `e14_hints/` | Each kind of kernel hint | `e14.sh` | `~/e14` | `summarize_e14.py` | 1.3 h |
-| Table 13 | `e16_lower_bound/` | Compute time and disk speed for the lower bound | `e16.sh` | `~/e16` | `summarize_e16.py` | 0.1 h |
-| Table 14 | `e5_slow_disk/` | Disk reads capped, 3B | `e5.sh` | `~/e5_slow_disk` | `summarize_log.py` | 0.6 h |
-| Table 14 | `e6_8b_slow_disk/` | Disk reads capped, 8B | `e6.sh` | `~/e6_8b_slow_disk` | `summarize_log.py` | 1.1 h |
-| Table 16 | `p6_page_layout/` | Memory read speed of page layouts, and huge pages in llama.cpp | `run.sh`, `p6b.sh`, `p6c.sh` | this folder | `bench.log`, `p6b.log` and `p6c.log` | 0.8 h |
-| Sections 1.1 and 3.5 | `e13_evict_trace/` | Page-cache trace of unmodified llama.cpp (bpftrace) | `e13.sh` | `~/e13` | `plot_e13.py` | 0.1 h |
-| Section 1.1 | `baseline/` | The first measurement, with and without a memory limit | run by hand | this folder | none | minutes |
-| Section 3.1 | `e9_headline/` | Both systems at 3 and 4 compute threads | `e9.sh` | `~/e9` | `summarize_log.py` | 1.0 h |
-| Section 3.2 | `milestone3/`, `layer_map_8b/` | The pager's layer map against llama.cpp's own GGUF reader | run by hand | this folder | none | minutes |
-| Sections 2.6 and 3.4 | `step3/` | CPU profile of the first pager (perf) | `profile/prof.sh` | this folder | `profile/summary.txt` | minutes |
-| Section 3.4 | `a1_chunk/` | Read size | `a1.sh` | `~/a1` | `summarize_log.py` | under 1 h |
-| Section 3.4 | `a3_ahead/` | Worker count with loading ahead | `a3.sh` | `~/a3` | `summarize_log.py` | under 1 h |
-| Section 3.8 | `e18_pin_place/` | Pinned layers spread or bunched | `e18.sh` | `~/e18` | `summarize_e18.py` | 0.4 h |
-| Section 3.9 | `e8_overhead/` | No memory limit, with perf profiles | `e8.sh` | `~/e8_overhead` | `summarize_log.py` | 0.2 h |
-| Table 5 | `fio_vcl2/` | Disk read speed (fio) | run by hand | this folder | `summary.txt` | minutes |
-
-`summarize_log.py` is `../scripts/summarize_log.py`. Give it the log of the run, for example `python3 scripts/summarize_log.py ~/e5.log`. The `summarize_eNN.py` scripts read the `runs/` folder next to them.
+| Report | Folder | What it measures | Run time |
+|---|---|---|---|
+| Figure 5, Tables 4, 6, 9 and 10 | `final_grid/` | The final grid: six systems, five memory limits, both models, 264 runs | 4.2 h |
+| Tables 8 and 15 | `double_read_fix/` | The fix for ranges read twice, old and new behaviour in one build | 1.6 h |
+| Figure 6 | `ideas_one_at_a_time/` | The pager's ideas added one at a time | 0.4 h |
+| Table 8 | `correctness_final_code/` | The final code on five prompts | 1.0 h |
+| Table 8 | `correctness_more_prompts/` | Three more prompts | 0.6 h |
+| Table 8 | `correctness_long_prompts/` | Two longer prompts | 0.4 h |
+| Table 8 | `first_grid/` | The first grid: three systems at every limit (run by `../scripts/run_grid.sh`) | not recorded |
+| Table 11 | `page_fault_wait/` | Time compute threads spend in page faults (bpftrace) | 0.3 h |
+| Table 12 | `kernel_hints/` | Each kind of kernel hint | 1.3 h |
+| Table 13 | `lower_bound/` | Compute time and disk speed for the lower bound | 0.1 h |
+| Table 14 | `slow_disk_3b/`, `slow_disk_8b/` | Disk reads capped with the cgroup io controller | 0.6 h, 1.1 h |
+| Table 16 | `huge_pages/` | Memory read speed of page layouts (`run.sh`), and llama.cpp with huge pages (`p6b.sh`, `p6c.sh`) | 0.8 h |
+| Sections 1.1 and 3.5 | `page_cache_trace/` | Page-cache trace of unmodified llama.cpp (bpftrace) | 0.1 h |
+| Section 3.1 | `thread_counts/` | Both systems at 3 and 4 compute threads | 1.0 h |
+| Section 3.4 | `read_size/` | Read sizes of 4, 8 and 16 MB | under 1 h |
+| Section 3.4 | `worker_count/` | 1 to 4 workers with loading ahead | under 1 h |
+| Section 3.8 | `pin_placement/` | Pinned layers spread out or bunched together | 0.4 h |
+| Section 3.9 | `no_limit/` | No memory limit, with perf profiles | 0.2 h |
+| Section 1.1 | `first_measurement/` | The first measurement, with and without a limit (run by hand) | minutes |
+| Section 3.2 | `layer_map_3b/`, `layer_map_8b/` | The pager's layer map against llama.cpp's own GGUF reader (run by hand with `../tests/check_layer_map.py`) | minutes |
+| Sections 2.6 and 3.4 | `first_pager_profile/` | CPU profile of the first pager with perf (`profile/prof.sh`) | minutes |
+| Table 5 | `disk_speed/` | Disk read speed with fio (run by hand) | minutes |
 
 ## Other files
 
 | File | What it is |
 |---|---|
-| `charts/` | The report's charts, drawn by `../scripts/make_charts.py` |
+| `charts/` | Figures 5 and 6 of the report, drawn by `../scripts/make_charts.py` |
 | `environment_vcl_*.txt` | Full details of machines 2, 6 and 7 below |
 | `models_sha256.txt` | Checksums of the two model files |
-| `queue_e20_e19.sh` | Adds the 4 GB swap file that the final grid's swap baseline needs, then runs `e20.sh` and `e19.sh` |
 
 ## Machines
 
@@ -49,12 +54,28 @@ Every machine was an NCSU VCL virtual machine (KVM) with 4 virtual CPUs, 7.8 GB 
 
 | Machine | CPU and kernel | Folders |
 |---|---|---|
-| 1 | Linux 6.8.0-54 | `baseline/` |
-| 2 | Intel Xeon (Icelake), Linux 6.8.0-147 | `milestone3/`, `step3/`, `a1_chunk/`, `a3_ahead/`, `fio_vcl2/` |
-| 3 | Linux 6.8.0-54 | `grid/` |
-| 4 | Intel Xeon (Skylake), Linux 6.8.0-54 | `e2_versions/`, `e3_correctness/`, `e5_slow_disk/`, `e6_8b_slow_disk/`, `e8_overhead/`, `p6_page_layout/`, `layer_map_8b/` |
-| 5 | Linux 6.8.0-54 | `e9_headline/`, `e10_prompts/` |
-| 6 | Intel Xeon (Icelake, with AVX-512), Linux 6.8.0-149 | `e13_evict_trace/` to `e18_pin_place/` |
-| 7 | Intel Xeon (Icelake, with AVX-512), Linux 6.8.0-149 | `e19_final_grid/`, `e20_dedup/` |
+| 1 | Linux 6.8.0-54 | `first_measurement/` |
+| 2 | Intel Xeon (Icelake), Linux 6.8.0-147 | `layer_map_3b/`, `first_pager_profile/`, `read_size/`, `worker_count/`, `disk_speed/` |
+| 3 | Linux 6.8.0-54 | `first_grid/` |
+| 4 | Intel Xeon (Skylake), Linux 6.8.0-54 | `ideas_one_at_a_time/`, `correctness_long_prompts/`, `slow_disk_3b/`, `slow_disk_8b/`, `no_limit/`, `huge_pages/`, `layer_map_8b/` |
+| 5 | Linux 6.8.0-54 | `thread_counts/`, `correctness_more_prompts/` |
+| 6 | Intel Xeon (Icelake, with AVX-512), Linux 6.8.0-149 | `page_cache_trace/`, `kernel_hints/`, `page_fault_wait/`, `lower_bound/`, `correctness_final_code/`, `pin_placement/` |
+| 7 | Intel Xeon (Icelake, with AVX-512), Linux 6.8.0-149 | `final_grid/`, `double_read_fix/` |
 
-Some logs and summaries use our internal labels. VCL-1 to VCL-7 are machines 1 to 7 above. Labels such as D-78 point to entries in our design log, which is not part of this repository.
+## Old names
+
+Logs and summaries written during the project use our internal names. This table maps them to the folders above. VCL-1 to VCL-7 are machines 1 to 7. Labels such as D-78 point to entries in our design log, which is not part of this repository.
+
+| Old name | Folder | Old name | Folder |
+|---|---|---|---|
+| E19 | `final_grid/` | E10 | `correctness_more_prompts/` |
+| E20 | `double_read_fix/` | E3 | `correctness_long_prompts/` |
+| E2 | `ideas_one_at_a_time/` | grid | `first_grid/` |
+| E17 | `correctness_final_code/` | E9 | `thread_counts/` |
+| E15 | `page_fault_wait/` | A1 | `read_size/` |
+| E14 | `kernel_hints/` | A3 | `worker_count/` |
+| E16 | `lower_bound/` | E18 | `pin_placement/` |
+| E5, E6 | `slow_disk_3b/`, `slow_disk_8b/` | E8 | `no_limit/` |
+| P6 | `huge_pages/` | baseline | `first_measurement/` |
+| E13 | `page_cache_trace/` | milestone 3 | `layer_map_3b/` |
+| step 3 | `first_pager_profile/` | fio_vcl2 | `disk_speed/` |

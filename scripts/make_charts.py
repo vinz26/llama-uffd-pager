@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Make the report charts from the grid and E2 results.
+"""Draw the report's two charts.
 
-    python3 scripts/make_charts.py
+    python3 scripts/make_charts.py              our results, into results/charts/
+    python3 scripts/make_charts.py ~/reproduced  results you reproduced with reproduce.sh
 
-Reads results/grid/grid.csv (from scripts/collect.py), results/e2_versions/*.done and
-results/e19_final_grid/summary.csv (from summarize_e19.py),
-and writes PNG files to results/charts/.
+Figure 5 comes from final_grid/summary.csv (written by final_grid/summarize.py).
+Figure 6 comes from the ideas_one_at_a_time runs (*.done). A chart whose data is
+missing is skipped.
 """
 import csv
+import sys
 import re
 import statistics
 from collections import defaultdict
@@ -20,7 +22,8 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
 REPO = Path(__file__).resolve().parent.parent
-OUT = REPO / "results" / "charts"
+RESULTS = Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else REPO / "results"
+OUT = RESULTS / "charts"
 
 # Default dataviz palette: the first three categorical slots, which pass the
 # colorblind checks as a set. Each system also gets its own marker and line style.
@@ -43,65 +46,14 @@ plt.rcParams.update({
 })
 
 
-def load_grid():
-    """{(model, limit, system): [rows]} for runs with status ok."""
-    groups = defaultdict(list)
-    with open(REPO / "results" / "grid" / "grid.csv") as f:
-        for row in csv.DictReader(f):
-            if row["status"] == "ok":
-                groups[row["model"], row["limit"], row["system"]].append(row)
-    return groups
-
-
-def series(groups, model, system, field, scale=1.0):
-    xs, means, sds = [], [], []
-    for i, limit in enumerate(LIMITS):
-        vals = [float(r[field]) * scale for r in groups.get((model, limit, system), [])]
-        if vals:
-            xs.append(i)
-            means.append(statistics.mean(vals))
-            sds.append(statistics.stdev(vals) if len(vals) > 1 else 0.0)
-    return xs, means, sds
-
-
-def small_multiples(groups, field, scale, ylabel, title, filename, log):
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4.2), sharey=log)
-    for ax, (model, name) in zip(axes, MODELS):
-        for key, label, color, marker, style in SYSTEMS:
-            xs, means, sds = series(groups, model, key, field, scale)
-            ax.errorbar(xs, means, yerr=sds, color=color, marker=marker, linestyle=style,
-                        linewidth=2, markersize=7, markeredgecolor=SURFACE, markeredgewidth=1.5,
-                        capsize=3, elinewidth=1, label=label)
-        ax.set_title(name, loc="left", fontsize=11, color=INK)
-        ax.set_xticks(range(len(LIMITS)), LIMIT_LABELS)
-        ax.set_xlabel("Memory limit (share of the model that fits)")
-        ax.grid(axis="x", visible=False)
-        if log:
-            ax.set_yscale("log")
-        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
-        if field == "ms_per_token":
-            pager = statistics.mean(float(r[field]) for r in groups[model, "50", "pager"])
-            normal = statistics.mean(float(r[field]) for r in groups[model, "50", "normal"])
-            ax.annotate(f"{normal / pager:.2f}x faster\nthan unmodified", xy=(1, pager * 0.9),
-                        xytext=(1, pager * 0.42), ha="center", va="top", color=INK, fontsize=9,
-                        arrowprops=dict(arrowstyle="-", color=INK_2, lw=0.8))
-    axes[0].set_ylabel(ylabel)
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 0.93))
-    fig.suptitle(title, x=0.01, y=0.995, ha="left", fontsize=12, color=INK)
-    fig.tight_layout(rect=(0, 0, 1, 0.86))
-    fig.savefig(OUT / filename, dpi=200)
-    plt.close(fig)
-
-
-def e2_chart():
+def figure6():
     order = [("unmodified", "Unmodified llama.cpp"),
              ("first", "First pager: page cache, 256 KB reads, 1 worker"),
              ("direct_8mb", "+ direct reads (O_DIRECT), 8 MB"),
              ("workers_3", "+ 3 worker threads"),
              ("ahead", "+ loading ahead with tripwires")]
     runs = defaultdict(list)
-    for f in (REPO / "results" / "e2_versions").glob("*.done"):
+    for f in (RESULTS / "ideas_one_at_a_time").rglob("*.done"):
         text = f.read_text()
         m = re.search(r" (\w+)_r\d+ .*eval=\"([0-9.]+) ms per token\" output=IDENTICAL", text)
         if m:
@@ -125,11 +77,11 @@ def e2_chart():
     fig.suptitle("What each idea gained: Llama 3.2 3B at the 50% memory limit, mean of 3 runs",
                  x=0.01, y=0.98, ha="left", fontsize=12, color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(OUT / "e2_versions.png", dpi=200)
+    fig.savefig(OUT / "figure6_ideas_one_at_a_time.png", dpi=200)
     plt.close(fig)
 
 
-def e19_chart():
+def figure5():
     """Final grid: time per token at each limit, five systems, both models (E19)."""
     systems = [  # (system, threads), label, color, marker, line style
         (("pager", "best"), "Pager (3 threads, or 4 when the model fits)", "#257de0", "o", "-"),
@@ -139,7 +91,7 @@ def e19_chart():
         (("stream", "3"), "Full kernel hints (pin, prefetch, drop)", "#ee7fac", "v", (0, (5, 2, 1, 2))),
     ]
     cells = {}
-    with open(REPO / "results" / "e19_final_grid" / "summary.csv") as f:
+    with open(RESULTS / "final_grid" / "summary.csv") as f:
         for row in csv.DictReader(f):
             cells[row["model"], row["limit"], row["system"], row["threads"]] = row
 
@@ -177,22 +129,22 @@ def e19_chart():
     fig.suptitle("Final grid: time per generated token, mean of 5 runs (swap 3), error bars = 1 standard deviation",
                  x=0.01, y=0.995, ha="left", fontsize=12, color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.83))
-    fig.savefig(OUT / "e19_time_per_token.png", dpi=200)
+    fig.savefig(OUT / "figure5_time_per_token.png", dpi=200)
     plt.close(fig)
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    e19_chart()
-    groups = load_grid()
-    small_multiples(groups, "ms_per_token", 1.0, "Milliseconds per token (log scale, lower is better)",
-                    "Time per generated token, mean of 3-6 runs, error bars = 1 standard deviation",
-                    "time_per_token.png", log=True)
-    small_multiples(groups, "read_mb", 1 / 1024, "GB read from disk per run (64 tokens)",
-                    "Disk reads per run: the pager re-reads only the streamed layers",
-                    "disk_reads.png", log=False)
-    e2_chart()
-    print("wrote", ", ".join(sorted(p.name for p in OUT.glob("*.png"))))
+    if (RESULTS / "final_grid" / "summary.csv").exists():
+        figure5()
+        print("wrote", OUT / "figure5_time_per_token.png")
+    else:
+        print("skipped Figure 5: no", RESULTS / "final_grid" / "summary.csv")
+    if any((RESULTS / "ideas_one_at_a_time").rglob("*.done")):
+        figure6()
+        print("wrote", OUT / "figure6_ideas_one_at_a_time.png")
+    else:
+        print("skipped Figure 6: no runs in", RESULTS / "ideas_one_at_a_time")
 
 
 if __name__ == "__main__":

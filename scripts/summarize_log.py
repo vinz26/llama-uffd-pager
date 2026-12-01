@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn an experiment log into a table: one row per setting, over its rounds.
 
-    python3 scripts/summarize_log.py results/e5_slow_disk/e5.log
+    python3 scripts/summarize_log.py results/slow_disk_3b/e5.log
 
 Each experiment script writes one line per run to its log, for example
 
@@ -18,7 +18,7 @@ import statistics
 import sys
 from collections import OrderedDict
 
-LINE = re.compile(r"^\d\d:\d\d:\d\d (\S+) (.*)$")
+LINE = re.compile(r"^(?:\d\d:\d\d:\d\d )?(\S+) (.*)$")   # older logs have no time stamp
 EVAL = re.compile(r'eval="([\d.]+) ms per token"')
 READ = re.compile(r"read_MB=(\d+)")
 EXIT = re.compile(r"exit=(\d+)")
