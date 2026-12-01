@@ -1,1 +1,1 @@
-22:45:56 3b_nolimit_pager_t4_r2 exit=0 seconds=8 read_MB=1951 swapin=0 swapout=0 eval="86.42 ms per token" output=IDENTICAL peak_KB=2134136 memory_limit=infinity budget_mb=
+12:25:07 3b_nolimit_pager_t4_r2 exit=0 seconds=6 read_MB=1958 swapin=0 swapout=0 eval="71.20 ms per token" output=IDENTICAL peak_KB=2133852 memory_limit=infinity budget_mb=

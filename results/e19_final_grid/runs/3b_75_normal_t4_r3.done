@@ -1,1 +1,1 @@
-22:48:40 3b_75_normal_t4_r3 exit=0 seconds=76 read_MB=125801 swapin=0 swapout=0 eval="1145.71 ms per token" output=IDENTICAL peak_KB=1645016 memory_limit=1609M budget_mb=1443
+13:20:03 3b_75_normal_t4_r3 exit=0 seconds=69 read_MB=125807 swapin=0 swapout=0 eval="1029.15 ms per token" output=IDENTICAL peak_KB=1644764 memory_limit=1609M budget_mb=1443

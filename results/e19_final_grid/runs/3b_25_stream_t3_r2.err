@@ -1,52 +1,52 @@
 warning: no usable GPU found, --gpu-layers option will be ignored
 warning: one possible reason is that llama.cpp was compiled without GPU support
 warning: consult docs/build.md for compilation instructions
-0.00.003.498 I llama_completion: llama backend init
-0.00.003.509 I llama_completion: load the model and apply lora adapter, if any
+0.00.003.673 I llama_completion: llama backend init
+0.00.003.683 I llama_completion: load the model and apply lora adapter, if any
 [hints] on: stream
 [pager] layer map: 28 layers (54.0-61.0 MB each), NOT in file order, 1 split (29 pieces), 30 pages shared between neighbours; 3 other tensors, 308.2 MB
 [pager] budget 481 MB: other tensors 308.2 MB, buffer 2 x 61.0 MB, pinned 0 of 28 layers (0.0 MB):
 [hints] locked 308.3 MB (non-layer tensors and pinned layers)
-0.02.229.010 I cmn          init: llama threadpool init, n_threads = 3
-0.02.952.872 I 
-0.02.952.960 I system_info: n_threads = 3 (n_threads_batch = 3) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
-0.02.952.964 I 
-0.02.953.228 I sampler seed: 4294967295
-0.02.953.254 I sampler params: 
+0.02.288.107 I cmn          init: llama threadpool init, n_threads = 3
+0.03.111.606 I 
+0.03.111.703 I system_info: n_threads = 3 (n_threads_batch = 3) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.03.111.708 I 
+0.03.112.008 I sampler seed: 4294967295
+0.03.112.023 I sampler params: 
 	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
 	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
 	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
 	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
-0.02.953.262 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
-0.02.953.263 I generate: n_ctx = 512, n_batch = 2048, n_predict = 64, n_keep = 1
-0.02.953.263 I 
-0.46.571.794 I common_perf_print:    sampling time =      22.56 ms
-0.46.571.799 I common_perf_print:    samplers time =       6.55 ms /    66 tokens
-0.46.571.804 I common_perf_print:        load time =    2414.48 ms
-0.46.571.806 I common_perf_print: prompt eval time =     733.05 ms /     2 tokens (  366.52 ms per token,     2.73 tokens per second)
-0.46.571.808 I common_perf_print:        eval time =   42859.41 ms /    63 runs   (  680.31 ms per token,     1.47 tokens per second)
-0.46.571.808 I common_perf_print:       total time =   43618.94 ms /    65 tokens
-0.46.571.810 I common_perf_print: unaccounted time =       3.92 ms /   0.0 %      (total - sampling - prompt eval - eval) / (total)
-0.46.571.810 I common_perf_print:    graphs reused =         63
-0.46.571.810 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+0.03.112.030 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.03.112.032 I generate: n_ctx = 512, n_batch = 2048, n_predict = 64, n_keep = 1
+0.03.112.032 I 
+0.47.883.178 I common_perf_print:    sampling time =      23.07 ms
+0.47.883.179 I common_perf_print:    samplers time =       6.42 ms /    66 tokens
+0.47.883.184 I common_perf_print:        load time =    2603.91 ms
+0.47.883.185 I common_perf_print: prompt eval time =     847.74 ms /     2 tokens (  423.87 ms per token,     2.36 tokens per second)
+0.47.883.187 I common_perf_print:        eval time =   43897.09 ms /    63 runs   (  696.78 ms per token,     1.44 tokens per second)
+0.47.883.188 I common_perf_print:       total time =   44771.58 ms /    65 tokens
+0.47.883.189 I common_perf_print: unaccounted time =       3.69 ms /   0.0 %      (total - sampling - prompt eval - eval) / (total)
+0.47.883.189 I common_perf_print:    graphs reused =         63
+0.47.883.190 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
 [hints] layer starts: 1820, MB asked for ahead: 104664, MB dropped: 104588, MB locked: 308, failed calls: 0
 	Command being timed: "/home/sbangal6/llama.cpp/build/bin/llama-completion -m /home/sbangal6/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 3 --temp 0 --no-repack -n 64 -p Hello"
-	User time (seconds): 26.84
-	System time (seconds): 76.99
-	Percent of CPU this job got: 222%
-	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:46.66
+	User time (seconds): 26.48
+	System time (seconds): 82.58
+	Percent of CPU this job got: 227%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:47.97
 	Average shared text size (kbytes): 0
 	Average unshared data size (kbytes): 0
 	Average stack size (kbytes): 0
 	Average total size (kbytes): 0
-	Maximum resident set size (kbytes): 663972
+	Maximum resident set size (kbytes): 664024
 	Average resident set size (kbytes): 0
-	Major (requiring I/O) page faults: 149443
-	Minor (reclaiming a frame) page faults: 2239686
-	Voluntary context switches: 813745
-	Involuntary context switches: 4746
+	Major (requiring I/O) page faults: 154535
+	Minor (reclaiming a frame) page faults: 2253655
+	Voluntary context switches: 816795
+	Involuntary context switches: 3844
 	Swaps: 0
-	File system inputs: 218697472
+	File system inputs: 218700000
 	File system outputs: 96
 	Socket messages sent: 0
 	Socket messages received: 0

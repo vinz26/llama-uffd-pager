@@ -1,1 +1,1 @@
-21:01:47 3b_25_pager_t3_r1 exit=0 seconds=29 read_MB=108428 swapin=0 swapout=0 eval="428.94 ms per token" output=IDENTICAL peak_KB=615876 memory_limit=647M budget_mb=481
+10:17:07 3b_25_pager_t3_r1 exit=0 seconds=29 read_MB=105061 swapin=0 swapout=0 eval="421.70 ms per token" output=IDENTICAL peak_KB=610592 memory_limit=647M budget_mb=481

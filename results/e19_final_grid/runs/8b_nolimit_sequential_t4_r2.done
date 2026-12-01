@@ -1,1 +1,1 @@
-21:44:10 8b_nolimit_sequential_t4_r2 exit=0 seconds=10 read_MB=4711 swapin=0 swapout=0 eval="174.12 ms per token" output=IDENTICAL peak_KB=4947032 memory_limit=infinity budget_mb=
+11:50:42 8b_nolimit_sequential_t4_r2 exit=0 seconds=10 read_MB=4710 swapin=0 swapout=0 eval="156.94 ms per token" output=IDENTICAL peak_KB=4946872 memory_limit=infinity budget_mb=

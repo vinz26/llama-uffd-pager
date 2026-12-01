@@ -1,0 +1,45 @@
+E15: time llama.cpp's compute threads spend waiting in page faults (D-76), 50% limit, both models
+Machine: VCL-6 vclvm176-216, 2026-11-17 19:47-20:05 EST. Code: llama-pager.{h,cpp} in this folder.
+bpftrace times every handle_mm_fault() call of the llama-completion process (a file fault waits for the disk
+inside it; a userfaultfd fault sleeps inside it until a pager worker installs the page). 2 shuffled rounds,
+"Hello", 64 tokens, via sudo systemd-run --uid, MemorySwapMax=0, limits 1128M (3B) and 2525M (8B).
+Runs: 20, exit 0: 20, IDENTICAL: 20.
+
+Means of 2 runs. 'per thread' = fault wait of each compute thread (the main thread is one of them), in s;
+'share' = mean fault wait per compute thread / wall time of the run (load included).
+Faults by length: short < 16 us (page already there), 16 us-1 ms, long >= 1 ms.
+
+  8b system     -t   ms/token  wall s  faults(k)  wait s  per thread (s)       share   short   16us-1ms    long
+  8b normal      4    2530.9   120.4     7249.2   409.5  103.8 102.2 101.8 101.6    85%    5069k      2174k     6.7k
+  8b sequential  4    1260.0    61.9     3377.2   190.5   49.3  47.2  47.0  47.0    77%    2447k       927k     3.3k
+  8b stream      3    1126.9    57.1     4295.8   120.8   42.3  39.4  39.2       70%    3063k      1233k     0.1k
+  8b pager       4     893.5    43.2       73.6    36.9   16.0   7.2   6.8   6.8    21%      66k         1k     7.1k
+  8b pager       3     795.8    38.8       74.9    39.9   19.5  10.4  10.0       34%      67k         1k     7.2k
+
+  3b system     -t   ms/token  wall s  faults(k)  wait s  per thread (s)       share   short   16us-1ms    long
+  3b normal      4    1111.6    74.9     4986.0   253.0   64.1  63.1  63.0  62.8    84%    3327k      1658k     1.0k
+  3b sequential  4     573.4    39.5     2476.2   120.7   30.9  30.1  29.9  29.9    76%    1722k       754k     0.2k
+  3b stream      3     506.9    35.8     2536.3    74.9   25.8  24.6  24.5       70%    1774k       763k     0.1k
+  3b pager       4     413.5    28.5       59.7    14.8    8.7   2.2   2.0   1.9    13%      56k         1k     3.4k
+  3b pager       3     334.4    23.3       61.8    18.0   10.5   3.8   3.6       26%      57k         1k     4.2k
+
+Findings:
+1. Unmodified llama.cpp's compute threads spend 84-85% of the run waiting in page faults, on both models:
+   about 7.2 million faults per 8B run. About 5 million are short (the page is in the page cache and only
+   needs mapping); about 2.2 million wait 16 us-1 ms, for the disk read.
+2. The kernel hints cut this only partly: MADV_SEQUENTIAL to 76-77%, the full hints baseline (stream) to 70%.
+3. The pager's compute threads wait 26-34% of the run at -t 3 and 13-21% at -t 4, with about 1% as many faults
+   (60-75k per run). Most of its faults are short, because the page was loaded ahead. 4-7 thousand per run wait
+   1-16 ms for an 8 MB read, and they make up nearly all of its fault time (8B -t 3 run 1: about 37 of 37.3 s,
+   estimated from the histogram's bucket midpoints).
+4. With -t 3 the pager is faster, although its threads wait longer in faults. A guess, not measured here:
+   faster compute catches up with loading ahead more often, while with -t 4 the compute threads and the
+   workers compete for the 4 CPUs (P6c).
+5. The main thread waits about twice as long as each other compute thread (8B), and up to 4 times as long
+   (3B -t 4). The cause wasn't investigated.
+6. Fault waits explain only about a third of the pager's time. E16 puts compute alone at about 200 ms of the
+   pager's 760-800 ms per 8B token. The rest isn't measured here. Likely candidates (inferred): the other
+   threads spinning at a barrier while one waits in a fault, and the workers' copying competing with compute.
+Caveats: when one OpenMP thread waits in a fault, the others spin at the next barrier, which this probe does
+not count, so fault time understates the stall. Tracing slows the runs by a few percent (D-76), so use the
+shares, not the times. Wall time includes model loading. 2 rounds.

@@ -1,1 +1,1 @@
-23:31:39 8b_50_stream_t3_r3 exit=0 seconds=58 read_MB=132656 swapin=0 swapout=0 eval="1158.79 ms per token" output=IDENTICAL peak_KB=2578916 memory_limit=2525M budget_mb=2346
+12:30:43 8b_50_stream_t3_r3 exit=0 seconds=63 read_MB=132659 swapin=0 swapout=0 eval="1258.54 ms per token" output=IDENTICAL peak_KB=2579044 memory_limit=2525M budget_mb=2346

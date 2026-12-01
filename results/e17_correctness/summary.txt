@@ -1,0 +1,36 @@
+E17: correctness of the final code on 5 more prompts, 128 tokens, both models
+Machine: VCL-6 vclvm176-216, 2026-11-17 18:48-19:47 EST. Code: llama-pager.{h,cpp} in this folder.
+Per model and prompt: unmodified with no limit (the reference), the pager at the 25% and 50% limits, and the
+full hints baseline (LLAMA_HINTS=stream) at 50%. All -t 4, via sudo systemd-run --uid, MemorySwapMax=0.
+Prompts: short, code, list (16-19 tokens, one batch); long3 (150 tokens, -b 64: 3 batches); long10 (244 tokens,
+-b 32: 8 batches). The same prompts as E3 (short, long3) and E10 (code, list, long10).
+
+Runs: 40, exit 0: 40.
+Pager and hints runs identical to this machine's reference: 30 of 30.
+Runs (references included) identical to E3/E10's reference from other machines: 40 of 40.
+
+ms per token (generation), one run each; only for orientation, since each setting has a single run:
+                 prompt  unmodified, no limit             pager 50%             pager 25%      hints stream 50%
+  3b     short       16                  75.6                 423.6                 532.6                 569.4
+  3b     long3      150                  69.3                 407.5                 531.3                 586.2
+  3b     code        19                  68.5                 415.9                 554.5                 568.8
+  3b     list        17                  64.8                 418.6                 549.5                 560.2
+  3b     long10     244                  74.5                 418.6                 544.7                 580.2
+  3b     mean                            70.5                 416.8                 542.5                 573.0
+  3b: pager 50% is 1.37x faster than hints stream 50% (both -t 4)
+
+  8b     short       16                 150.0                 901.6                1191.7                1239.2
+  8b     long3      150                 145.6                 906.7                1226.6                1263.2
+  8b     code        19                 141.4                 855.4                1274.3                1272.2
+  8b     list        17                 147.3                 875.3                1239.9                1255.5
+  8b     long10     244                 148.1                 902.9                1272.5                1344.7
+  8b     mean                           146.5                 888.4                1241.0                1275.0
+  8b: pager 50% is 1.44x faster than hints stream 50% (both -t 4)
+
+Findings:
+1. The final code (split source D-70, hints D-73, placement option D-74) gives exactly the unmodified text on all
+   5 prompts, both models, at both limits, including prompts processed in 3 and 8 batches.
+2. The outputs also match E3 and E10's references from earlier machines byte for byte.
+3. Speed is about the same for every prompt (single runs, -t 4): the pager's time per token doesn't depend on
+   the prompt. No unmodified run under a limit, so no speedups over unmodified here (see E14 and E19).
+Caveat: correctness only covers greedy decoding (--temp 0), 128 tokens, CPU only.

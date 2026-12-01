@@ -13,6 +13,9 @@
 # settled). Each round runs every remaining setting once, in shuffled order.
 # All runs start through sudo systemd-run --uid with LimitMEMLOCK=infinity.
 # Logs stay in ~/e19 on the VM and are copied to the repo from the Mac.
+# First run on VCL-6 (2026-11-17) was left incomplete and erased; rerun on VCL-7
+# with the final code, including D-78 and D-79 (D-81). Needs about 3.7 GB of free
+# swap for 8B at 25% (queue_e20_e19.sh adds a 4 GB swap file first).
 set -u
 export LC_ALL=C
 REPO=~/llama-uffd-pager
@@ -22,6 +25,7 @@ for s in llama-pager.h llama-pager.cpp; do
   cmp -s $REPO/pager/$s ~/llama.cpp/src/$s || { echo "$s differs from the repo"; exit 1; }
   [ $B -nt ~/llama.cpp/src/$s ] || { echo "the build is older than $s"; exit 1; }
 done
+cp ~/llama.cpp/src/llama-pager.h ~/llama.cpp/src/llama-pager.cpp "$D/"   # the exact code this ran with
 hostname; uname -r; swapon --show; date
 
 mf() { case $1 in

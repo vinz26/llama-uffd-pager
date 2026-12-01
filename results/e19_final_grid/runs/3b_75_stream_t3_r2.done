@@ -1,1 +1,1 @@
-22:12:59 3b_75_stream_t3_r2 exit=0 seconds=27 read_MB=44021 swapin=0 swapout=0 eval="362.63 ms per token" output=IDENTICAL peak_KB=1645016 memory_limit=1609M budget_mb=1443
+11:29:43 3b_75_stream_t3_r2 exit=0 seconds=24 read_MB=44029 swapin=0 swapout=0 eval="319.11 ms per token" output=IDENTICAL peak_KB=1645012 memory_limit=1609M budget_mb=1443

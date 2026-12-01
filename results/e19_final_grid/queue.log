@@ -1,0 +1,6 @@
+2026-12-01 08:45:49 waiting for E20
+2026-12-01 10:14:50 E20 done
+NAME      TYPE      SIZE USED PRIO
+/dev/dm-0 partition   2G 268K   -2
+/swapfile file        4G   0B   -3
+2026-12-01 10:14:50 start e19

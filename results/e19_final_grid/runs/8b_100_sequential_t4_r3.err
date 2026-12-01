@@ -1,49 +1,49 @@
 warning: no usable GPU found, --gpu-layers option will be ignored
 warning: one possible reason is that llama.cpp was compiled without GPU support
 warning: consult docs/build.md for compilation instructions
-0.00.003.452 I llama_completion: llama backend init
-0.00.003.462 I llama_completion: load the model and apply lora adapter, if any
+0.00.003.947 I llama_completion: llama backend init
+0.00.003.962 I llama_completion: load the model and apply lora adapter, if any
 [hints] on: sequential
-0.02.397.113 I cmn          init: llama threadpool init, n_threads = 4
-0.02.643.562 I 
-0.02.643.714 I system_info: n_threads = 4 (n_threads_batch = 4) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
-0.02.643.720 I 
-0.02.643.772 I sampler seed: 4294967295
-0.02.643.786 I sampler params: 
+0.02.607.157 I cmn          init: llama threadpool init, n_threads = 4
+0.02.844.024 I 
+0.02.844.151 I system_info: n_threads = 4 (n_threads_batch = 4) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.02.844.155 I 
+0.02.844.204 I sampler seed: 4294967295
+0.02.844.219 I sampler params: 
 	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
 	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
 	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
 	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
-0.02.643.796 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
-0.02.643.798 I generate: n_ctx = 512, n_batch = 2048, n_predict = 64, n_keep = 1
-0.02.643.801 I 
-0.09.569.978 I common_perf_print:    sampling time =      16.91 ms
-0.09.569.996 I common_perf_print:    samplers time =       4.89 ms /    47 tokens
-0.09.570.012 I common_perf_print:        load time =    2111.55 ms
-0.09.570.024 I common_perf_print: prompt eval time =     237.50 ms /     2 tokens (  118.75 ms per token,     8.42 tokens per second)
-0.09.570.035 I common_perf_print:        eval time =    6667.79 ms /    44 runs   (  151.54 ms per token,     6.60 tokens per second)
-0.09.570.046 I common_perf_print:       total time =    6926.46 ms /    46 tokens
-0.09.570.058 I common_perf_print: unaccounted time =       4.25 ms /   0.1 %      (total - sampling - prompt eval - eval) / (total)
-0.09.570.068 I common_perf_print:    graphs reused =         44
-0.09.570.078 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+0.02.844.229 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.02.844.230 I generate: n_ctx = 512, n_batch = 2048, n_predict = 64, n_keep = 1
+0.02.844.230 I 
+0.09.347.909 I common_perf_print:    sampling time =      16.02 ms
+0.09.347.927 I common_perf_print:    samplers time =       4.45 ms /    47 tokens
+0.09.347.942 I common_perf_print:        load time =    2199.03 ms
+0.09.347.954 I common_perf_print: prompt eval time =     218.87 ms /     2 tokens (  109.43 ms per token,     9.14 tokens per second)
+0.09.347.965 I common_perf_print:        eval time =    6265.22 ms /    44 runs   (  142.39 ms per token,     7.02 tokens per second)
+0.09.347.976 I common_perf_print:       total time =    6503.92 ms /    46 tokens
+0.09.347.987 I common_perf_print: unaccounted time =       3.82 ms /   0.1 %      (total - sampling - prompt eval - eval) / (total)
+0.09.347.997 I common_perf_print:    graphs reused =         44
+0.09.348.007 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
 [hints] layer starts: 0, MB asked for ahead: 0, MB dropped: 0, MB locked: 0, failed calls: 0
 	Command being timed: "/home/sbangal6/llama.cpp/build/bin/llama-completion -m /home/sbangal6/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 4 --temp 0 --no-repack -n 64 -p Hello"
-	User time (seconds): 29.32
-	System time (seconds): 1.82
-	Percent of CPU this job got: 320%
-	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.72
+	User time (seconds): 27.79
+	System time (seconds): 1.83
+	Percent of CPU this job got: 311%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.49
 	Average shared text size (kbytes): 0
 	Average unshared data size (kbytes): 0
 	Average stack size (kbytes): 0
 	Average total size (kbytes): 0
-	Maximum resident set size (kbytes): 4946908
+	Maximum resident set size (kbytes): 4946600
 	Average resident set size (kbytes): 0
-	Major (requiring I/O) page faults: 92
-	Minor (reclaiming a frame) page faults: 134399
-	Voluntary context switches: 6073
-	Involuntary context switches: 2174
+	Major (requiring I/O) page faults: 94
+	Minor (reclaiming a frame) page faults: 134397
+	Voluntary context switches: 5345
+	Involuntary context switches: 1955
 	Swaps: 0
-	File system inputs: 9635880
+	File system inputs: 9635400
 	File system outputs: 32
 	Socket messages sent: 0
 	Socket messages received: 0

@@ -1,1 +1,1 @@
-21:01:10 3b_100_swap_t4_r1 exit=0 seconds=8 read_MB=1952 swapin=0 swapout=0 eval="64.69 ms per token" output=IDENTICAL peak_KB=2104792 memory_limit=2091M budget_mb=1925
+10:16:38 3b_100_swap_t4_r1 exit=0 seconds=7 read_MB=1953 swapin=0 swapout=0 eval="71.20 ms per token" output=IDENTICAL peak_KB=2105080 memory_limit=2091M budget_mb=1925
