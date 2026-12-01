@@ -61,7 +61,7 @@ def main():
     finally:
         temp_path.unlink(missing_ok=True)
     shutil.copyfile(SOURCE, OUT / "presenter_notes.md")
-    print(f"Embedded detailed notes for {len(notes)} slides in {DECK}")
+    print(f"Embedded presenter notes for {len(notes)} slides in {DECK}")
 
 
 if __name__ == "__main__":

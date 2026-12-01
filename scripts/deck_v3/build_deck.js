@@ -7,9 +7,9 @@
 //
 // Charts are images made by make_charts.py (Keynote 13 shows pptxgenjs bar and line charts blank);
 // diagrams and all text are native, editable shapes.
-// Slide 2 quotes the E13 trace's median eviction gap (prep_data.py: e13_layer0). Slide 20 shows E13's
-// reads with and without MADV_SEQUENTIAL, and slide 21 shows E14 (results/e14_hints/runs). The deck has
-// no backup slides (Smruthi removed them on 2026-11-18).
+// Slide 2 quotes the E13 trace's median eviction gap (prep_data.py: e13_layer0). E14 (the hints baseline)
+// is no longer on a slide (removed 2026-11-18), only in the conclusion's notes. The deck has
+// no backup slides (Smruthi removed them on 2026-11-18), and no no-limit (E8) slide (removed the same day).
 const fs = require("fs");
 const path = require("path");
 const pptxgen = require("pptxgenjs");
@@ -109,7 +109,7 @@ function rect(s, x, y, w, h, fill, o = {}) {
 }
 // A box with a bold heading and an optional second line.
 function box(s, x, y, w, h, head, sub, o = {}) {
-  const runs = [{ text: head, options: { bold: true, fontSize: o.size || 18, color: o.color || C.text1,
+  const runs = [{ text: head, options: { bold: o.bold !== false, fontSize: o.size || 18, color: o.color || C.text1,
     breakLine: !!sub } }];
   if (sub) runs.push({ text: sub, options: { fontSize: o.subSize || 14, color: o.subColor || C.text2 } });
   s.addText(runs, { shape: pres.shapes.ROUNDED_RECTANGLE, rectRadius: 0.08, x, y, w, h,
@@ -312,20 +312,22 @@ const r2 = (x) => x.toFixed(2);
   const s = content("Planning the memory budget", S1);
   const total = 1128, run = 166, bud = 962, x0 = 0.6, w = CW;
   const wr = w * run / total, wb = w * bud / total;
-  txt(s, "3B at a 50% weight budget: the memory limit is 1,128 MB", { x: 0.6, y: 1.45, w: 10, h: 0.4, fontSize: 18, bold: true });
-  s.addText("Runtime 166", { shape: pres.shapes.RECTANGLE, x: x0, y: 1.95, w: wr, h: 0.7, fill: { color: "D5DCE3" },
+  // Smruthi asked for no numbers on this slide except "8 kept layers" and "2 × 61 MB" (2026-11-18).
+  // The bars keep their true proportions. The sizes are in the speaker notes.
+  txt(s, "Here, the 3B model may keep half of its weights in memory.", { x: 0.6, y: 1.45, w: 10, h: 0.4, fontSize: 18, bold: true });
+  s.addText("Runtime", { shape: pres.shapes.RECTANGLE, x: x0, y: 1.95, w: wr, h: 0.7, fill: { color: "D5DCE3" },
     fontSize: 15, bold: true, align: "center", valign: "middle", margin: 0, color: C.text1, objectName: nm("seg") });
-  s.addText("Weight budget 962 MB", { shape: pres.shapes.RECTANGLE, x: x0 + wr, y: 1.95, w: wb, h: 0.7,
+  s.addText("Weight budget", { shape: pres.shapes.RECTANGLE, x: x0 + wr, y: 1.95, w: wb, h: 0.7,
     fill: { color: HEX.blue }, fontSize: 17, bold: true, align: "center", valign: "middle", margin: 0, color: C.background1,
     objectName: nm("seg") });
   const bx = x0 + wr;
   arrow(s, bx, 2.68, bx, 3.22, { noHead: true, dash: "dash", color: HEX.grey, width: 1.25 });
   arrow(s, RIGHT, 2.68, RIGHT, 3.22, { noHead: true, dash: "dash", color: HEX.grey, width: 1.25 });
   txt(s, "How the pager splits the weight budget", { x: bx + 0.1, y: 2.75, w: 6, h: 0.4, fontSize: 15, color: C.text2 });
-  const parts = [[308.2, "308", "D5DCE3", C.text1, "Non-layer tensors", "always kept"],
-    [453.1, "453", HEX.blue, C.background1, "8 kept layers", "read once"],
-    [122, "122", "DCEAF8", C.text1, "Window", "2 × 61 MB"],
-    [78.7, "79", "FFFFFF", C.text1, "Spare", ""]];
+  const parts = [[308.2, "", "D5DCE3", C.text1, "Non-layer tensors", "always kept"],
+    [453.1, "", HEX.blue, C.background1, "8 kept layers", "read once"],
+    [122, "", "DCEAF8", C.text1, "Window", "2 × 61 MB"],
+    [78.7, "", "FFFFFF", C.text1, "Spare", ""]];
   let x = bx;
   parts.forEach(([v, lab, fill, col, name, sub]) => {
     const pw = wb * v / bud;
@@ -336,16 +338,14 @@ const r2 = (x) => x.toFixed(2);
       { x, y: 4.02, w: Math.max(pw, 0.85), h: 0.65, fontSize: 14 });
     x += pw;
   });
-  const steps = ["Measure runtime memory separately (KV cache, buffers)", "Always keep non-layer tensors: read every token",
-    "Reserve the window: 2 × the largest layer", "Keep as many layers as fit, spread evenly"];
+  const steps = ["Measure llama.cpp's own memory separately.", "Always keep the non-layer tensors, because every token reads them.",
+    "Reserve the window, big enough for two of the largest layers.", "Keep as many layers as fit, spread evenly."];
   steps.forEach((t, i) => {
     const sx = 0.6 + i * 3.1;
-    box(s, sx, 5.0, 2.75, 1.25, String(i + 1), t, { size: 18, subSize: 15, subColor: C.text1, color: C.accent1 });
+    box(s, sx, 5.0, 2.75, 1.25, t, null, { size: 16, bold: false });
     if (i < 3) arrow(s, sx + 2.78, 5.62, sx + 3.07, 5.62);
   });
-  txt(s, "8B at 50%: 2,346 MB budget → 693 non-layer, 2 × 132.5 window, 10 of 32 layers kept.",
-    { x: 0.6, y: 6.42, w: 12, h: 0.35, fontSize: 15, color: C.text1 });
-  caption(s, "All sizes are in MB, taken from the pager's logs. The weight budget is a setting you choose when you start llama.cpp.");
+  caption(s, "The weight budget is a setting you choose when you start llama.cpp.");
   s.addNotes([
     "[3:00–3:45]",
     "How much does each part get? Here's 3B at a 50% budget. The memory limit is 1,128 MB: 166 for llama.cpp's own runtime memory, and 962 for weights.",
@@ -671,129 +671,69 @@ const r2 = (x) => x.toFixed(2);
   ], { x: 10.2, y: 1.75, w: 2.55, h: 4.9, fontSize: 15 });
   caption(s, "50% budget. We capped the disk read speed with a cgroup I/O limit. Each point compares averages of 3 rounds, and the bars show the range.");
   s.addNotes([
-    "[11:35–12:20]",
+    "[11:35–12:35]",
     "Our VMs have a very fast virtual disk, so we also capped the read bandwidth. The blue line is the speedup, and the purple dashed line is how many times fewer bytes the pager reads.",
     "Uncapped, the speedup is well above the read ratio, because loading ahead hides I/O behind compute. As the disk gets slower, both systems end up waiting on the disk, and at 500 MB/s the speedup equals the read saving: 1.63 times on 3B and 1.42 times on 8B. So on a slow disk, the gain is exactly the bytes we don't read.",
   ].join("\n\n"));
 }
 
-// ---------- 18. No limit (fig 07) ----------
+// ---------- 18. Huge pages (fig 06), simplified on 2026-11-18 ----------
 {
-  const s = content("When the model fits, overhead is lost in noise", S2);
-  legend(s, 0.6, 1.38, [["Unmodified", HEX.orange], ["Anonymous load", HEX.purple], ["Pager", HEX.blue], ["Median", HEX.ink, "—"]]);
-  img(s, "c21_no_limit", 0.5, 1.75, 12.2, 4.4, "Strip charts of every run with no memory limit, ms per token. " +
-    ["3b", "8b"].map((m) => `${m.toUpperCase()}: ` + [["normal", "unmodified"], ["anon", "anonymous load"], ["pager", "pager"]]
-      .map(([k, n]) => `${n} ${D.fig07[m][k].values.map((v) => Math.round(v)).join(", ")} (median ${r0(D.fig07[m][k].median)})`)
-      .join(". ")).join(". ") + ".");
-  box(s, 0.6, 6.25, 12.13, 0.6, "With 4 threads on 4 vCPUs, one busy CPU makes the others spin: the same setting varies up to 4×. Leave the pager off when the model fits (the default).",
-    null, { size: 15 });
-  caption(s, "No memory limit, 4 compute threads. All 5 runs per system are shown. \"Anonymous load\" copies the weights into ordinary memory instead of mapping the file.");
-  s.addNotes([
-    "[12:20–12:55]",
-    "What does the pager cost when there's enough memory? We ran with no limit, five times each, and show every run. The runs vary a lot, up to 4 times for the same setting, because with 4 compute threads on 4 virtual CPUs, any other work makes the threads wait for each other.",
-    "By median, the pager is a bit slower on 3B, 140 versus 112 milliseconds, and in between on 8B. It's too noisy to give one exact overhead number. Our advice: use the pager only when memory is tight. It's off by default.",
-  ].join("\n\n"));
-}
-
-// ---------- 19. Huge pages (fig 06) ----------
-{
-  const s = content("The professor's question: huge pages", S2);
-  const sw = D.fig06.sweep, inf = D.fig06.inference;
-  img(s, "c22_huge_pages", 0.6, 1.45, 12.15, 4.3, `Left: memory sweep at 1 thread, ${r2(sw["4k_seq"].median)} GB/s with 4 KB pages vs ` +
-    `${r2(sw["2m_thp"].median)} with 2 MB huge pages. Right: inference at a 50% budget, ms per token, pager vs pager with huge pages: ` +
-    `3B ${r0(inf["3b"].pager.mean)} vs ${r0(inf["3b"].huge.mean)}, 8B ${r0(inf["8b"].pager.mean)} vs ${r0(inf["8b"].huge.mean)}.`);
-  box(s, 0.6, 5.9, 12.13, 0.92, "Huge pages took effect and sped up a 1-thread sweep by 11%, but inference didn't get faster.",
-    "The streamed layers, where most time goes, are dropped every token and can't stay huge pages.",
-    { size: 16, subSize: 15, subColor: C.text1 });
-  caption(s, "Left: one thread reading 2 GB of memory, median of 5 rounds, bars show the range. Right: 3 compute threads, average of 5 runs. Tested on virtual machines only.");
-  s.addNotes([
-    "[12:55–13:40]",
-    "The professor asked whether laying the weights out better in memory would help. We tried 2 MB huge pages, which need far fewer TLB entries. They work with userfaultfd, and they took effect: on 3B, 958 of 962 2 MB blocks became huge pages.",
-    "In a one-thread memory sweep they were 11% faster. But in real inference at a 50% budget: no gain on 3B, and 5% slower on 8B, within noise. The reason: most of the time goes to the streamed layers, which are dropped every token and can't stay huge pages. On bare metal the answer might differ, but we couldn't test that.",
-  ].join("\n\n"));
-}
-
-// ---------- 20. Linux hints (E13) ----------
-{
-  const s = content("Linux's own hints also cut rereads", S2);
-  const e = D.e13;
-  // The chart shows the share of the model read per token (total read / 18 passes), not "model size read
-  // in 18 passes": Smruthi found the old axis unclear (2026-11-18).
-  const pct = (m, k) => Math.round(100 * e[m][k] / 18);
-  img(s, "c23_hints", 0.6, 1.45, 6.4, 5.3, `Bar chart, share of the model read from disk per token, averaged over 18 passes: ` +
-    `3B ${pct("3b", "default")}% with no hint vs ${pct("3b", "sequential")}% with the sequential hint. ` +
-    `8B ${pct("8b", "default")}% vs ${pct("8b", "sequential")}%.`);
-  const h = D.e14;
+  const s = content("Huge pages didn't speed up inference", S2);
+  const inf = D.fig06.inference;
+  img(s, "c22_huge_pages", 0.6, 1.45, 7.4, 5.1, "Bar chart, ms per token at a 50% budget with the pager: " +
+    `3B ${r0(inf["3b"].pager.mean)} with normal pages and ${r0(inf["3b"].huge.mean)} with huge pages, ` +
+    `8B ${r0(inf["8b"].pager.mean)} and ${r0(inf["8b"].huge.mean)}.`);
   const pts = [
-    ["What a hint is", "A program can give Linux advice about its memory with one call, madvise(). Linux decides whether to follow it."],
-    ["The sequential hint keeps half", "With it, Linux keeps about half of the model in memory for good and rereads only the rest."],
-    ["One line, about 2× faster", `The hint makes unmodified llama.cpp ${r2(h["8b"].sequential_t4.speedup)}× faster on 8B and ` +
-      `${r2(h["3b"].sequential_t4.speedup)}× faster on 3B, with the same output.`],
+    ["What we tried", "We used 2 MB huge pages instead of normal 4 KB pages, so the CPU needs far fewer address translations."],
+    ["What we saw", "Huge pages worked, and a simple memory test ran 11% faster. But inference wasn't faster."],
+    ["Why", "Most of the time goes to the streamed layers. They are thrown away every token, so they never become huge pages."],
   ];
-  pts.forEach(([hd, b], i) => box(s, 7.4, 1.5 + i * 1.75, 5.33, 1.55, hd, b,
-    { size: 17, subSize: 15, subColor: C.text1 }));
-  caption(s, "Unmodified llama.cpp at a 50% budget, one traced run per model. Each bar is everything read during the run divided by its 18 passes over the model (16 tokens, plus the warm-up and the prompt).");
-  s.addNotes([
-    "[13:40–14:05]",
-    "One newer finding we want to be upfront about. A program can give Linux advice about its memory with madvise. One such hint is MADV_SEQUENTIAL on llama.cpp's mapping. Without it, Linux reads almost the whole model from disk for every token. With it, Linux keeps one fixed block of the file (on 3B, layers 3 to 9 and 20 to 27) and reads only about half the model per token.",
-    "In full runs that one line makes unmodified llama.cpp about twice as fast, with the same output. So the fair question is how much of our gain is left against Linux plus its best hint. That's the next slide.",
-  ].join("\n\n"));
+  pts.forEach(([hd, b], i) => box(s, 8.3, 1.55 + i * 1.72, 4.43, 1.55, hd, b, { size: 17, subSize: 15, subColor: C.text1 }));
+  caption(s, "The pager at a 50% budget with 3 compute threads, average of 5 runs. Tested on virtual machines only.");
 }
 
-// ---------- 21. Pager vs Linux's best hints (E14) ----------
-{
-  const h = D.e14;
-  const lo = Math.min(h["8b"].pager_vs_best_hint, h["3b"].pager_vs_best_hint);
-  const hi = Math.max(h["8b"].pager_vs_best_hint, h["3b"].pager_vs_best_hint);
-  const s = content(`The pager stays ${r2(lo)}–${r2(hi)}× ahead of the best hints`, S2);
-  const nameOf = { normal_t4: "unmodified", sequential_t4: "sequential hint", stream_t3: "full hints", pager_t3: "pager" };
-  img(s, "c24_hints_speed", 0.5, 1.6, 9.5, 5.0, "Bar charts, ms per token at a 50% budget. " + ["3b", "8b"].map((m) =>
-    `${m.toUpperCase()}: ` + Object.keys(nameOf).map((k) => `${nameOf[k]} ${r0(h[m][k].ms.mean)} ms per token`).join(", ")).join(". ") + ".");
-  stat(s, 10.2, 1.55, 2.55, r2(h["8b"].pager_vs_best_hint) + "×", "faster than the best hints on\u00A08B.", HEX.blue, { bigSize: 44, bigH: 0.75, labelH: 0.45 });
-  stat(s, 10.2, 2.85, 2.55, r2(h["3b"].pager_vs_best_hint) + "×", "faster than the best hints on\u00A03B.", HEX.blue, { bigSize: 44, bigH: 0.75, labelH: 0.45 });
-  txt(s, [
-    { text: "Full hints ", options: { bold: true } },
-    { text: "follow the plan from our proposal. They lock the layers the pager keeps, ask Linux to load the next layer early and drop finished layers.", options: { breakLine: true } },
-    { text: " ", options: { breakLine: true, fontSize: 8 } },
-    { text: "Both hints read no more than the pager. The pager reads faster.", options: { color: C.text2 } },
-  ], { x: 10.2, y: 4.2, w: 2.55, h: 2.6, fontSize: 14 });
-  caption(s, "50% budget. Each system runs at its fastest thread count (3 for the pager and full hints, 4 for the others). Averages of 3 runs. All outputs matched.");
-  s.addNotes([
-    "[14:05–14:35]",
-    `This is the comparison our proposal promised. In one session we ran unmodified llama.cpp, Linux with the sequential hint, the full hints baseline from our proposal, where we lock the same layers the pager keeps and tell Linux to read the next layer and drop the old one, and the pager.`,
-    `Both kinds of hints help: about twice as fast as unmodified. The pager is ${r2(h["8b"].pager_vs_best_hint)} times faster than the best hints on 8B and ${r2(h["3b"].pager_vs_best_hint)} on 3B. The hints read about as much as the pager, or less, so against Linux with good hints, our gain is in how we read: big direct reads by our own workers and loading ahead, not how much we read.`,
-  ].join("\n\n"));
-}
+// The Linux-hints slide (E14) was removed on 2026-11-18 at Smruthi's request. Its result is in the
+// conclusion's speaker notes, for questions about the proposal's hints baseline.
 
-// ---------- 22. Conclusion ----------
+// ---------- 19. Conclusion ----------
 {
   const s = pres.addSlide({ masterName: "CLOSING_DARK", sectionTitle: S2 });
   s.addText("Layer-aware paging pays off when memory is tight", { placeholder: "title" });
-  txt(s, "What we showed", { x: 0.8, y: 1.65, w: 6.5, h: 0.45, fontSize: 20, bold: true, color: HEX.lightBlue });
+  // Redone on 2026-11-18 at Smruthi's request: full sentences, the limits as plain sentences, and an
+  // ambitious "What's next". Each next step grows out of an experiment that isn't on the slides
+  // (E16's lower bound, E15's fault-wait traces, E18's placement of kept layers, E8's no-limit runs).
+  txt(s, "What we showed", { x: 0.8, y: 1.65, w: 5.7, h: 0.45, fontSize: 20, bold: true, color: HEX.lightBlue });
   const hb = D.e14;
   const hlo = r2(Math.min(hb["8b"].pager_vs_best_hint, hb["3b"].pager_vs_best_hint));
   const hhi = r2(Math.max(hb["8b"].pager_vs_best_hint, hb["3b"].pager_vs_best_hint));
   const res = [
-    ["2.68× faster", "on 8B at a 50% budget (3.15× with tuned threads), with the same output in every run"],
-    ["Why", "it reads 35–40% less and loads the next layer while the current one computes"],
-    ["Against Linux's best hints", `still ${hlo}–${hhi}× faster: hints fix how much Linux rereads, not how it reads`],
+    "The pager made the 8B model 2.68× faster at a 50% budget, and 3.15× with tuned threads. The output never changed.",
+    "It reads 35–40% less from disk, and it loads the next layer while the current one computes.",
+    "It is faster at every memory budget where the model doesn't fit, and the gain is largest at 75%.",
   ];
-  res.forEach(([h, b], i) => {
-    s.addText(String(i + 1), { shape: pres.shapes.OVAL, x: 0.8, y: 2.3 + i * 1.15, w: 0.5, h: 0.5, fill: { color: HEX.lightBlue },
-      color: HEX.ink, fontSize: 18, bold: true, align: "center", valign: "middle", margin: 0, objectName: nm("num") });
-    txt(s, [{ text: h + ": ", options: { bold: true } }, { text: b }], { x: 1.5, y: 2.22 + i * 1.15, w: 5.9, h: 1.0,
-      fontSize: 17, color: C.background1 });
+  res.forEach((b, i) => {
+    s.addText(String(i + 1), { shape: pres.shapes.OVAL, x: 0.8, y: 2.22 + i * 0.95, w: 0.42, h: 0.42,
+      fill: { color: HEX.lightBlue }, color: HEX.ink, fontSize: 16, bold: true, align: "center", valign: "middle",
+      margin: 0, objectName: nm("num") });
+    txt(s, b, { x: 1.4, y: 2.16 + i * 0.95, w: 5.1, h: 0.9, fontSize: 16, color: C.background1 });
   });
-  rect(s, 7.9, 1.65, 4.83, 3.75, { color: "22394B" }, { rounded: true });
-  txt(s, "Limits", { x: 8.15, y: 1.85, w: 4.3, h: 0.45, fontSize: 20, bold: true, color: HEX.lightBlue });
-  txt(s, [
-    { text: "VMs only, with a fast virtual disk", options: { bullet: true, breakLine: true } },
-    { text: "2 models, short prompts, CPU only", options: { bullet: true, breakLine: true } },
-    { text: "Gains shrink on a slow disk (1.4–1.6×) and vanish when the model fits", options: { bullet: true } },
-  ], { x: 8.15, y: 2.4, w: 4.35, h: 1.9, fontSize: 16, color: C.background1, paraSpaceAfter: 8 });
-  txt(s, "Next: test on a physical SSD, more models.", { x: 8.15, y: 4.45, w: 4.35, h: 0.8,
-    fontSize: 15, color: "CADCF0" });
-  txt(s, "Thank you. Questions?", { x: 0.8, y: 5.75, w: 7, h: 0.6, fontSize: 28, bold: true, color: C.background1 });
+  txt(s, "We tested only on virtual machines, with two models and short prompts. The gain shrinks on a slow disk, " +
+    "and there is none when the model fits in memory.", { x: 0.8, y: 5.06, w: 5.7, h: 0.75, fontSize: 14, color: "CADCF0" });
+
+  rect(s, 6.95, 1.65, 5.78, 4.2, { color: "22394B" }, { rounded: true });
+  txt(s, "What's next", { x: 7.2, y: 1.82, w: 5.3, h: 0.45, fontSize: 20, bold: true, color: HEX.lightBlue });
+  const next = [
+    ["Reach the ideal speed. ", "Our first estimate says a perfect pager would be about 4× faster than ours. We want to find and remove the rest of the waiting."],
+    ["Run models far bigger than memory. ", "Examples are a 70B model on a laptop, or mixture-of-experts models, which use only a few of their experts for each token."],
+    ["Adapt while running. ", "The pager could grow or shrink the kept layers as free memory changes, and pick which layers to keep by their measured cost."],
+    ["Leave the lab. ", "We want to test on real machines with physical SSDs, and offer the pager as an option in llama.cpp itself."],
+  ];
+  next.forEach(([lead, body], i) => {
+    txt(s, [{ text: lead, options: { bold: true, color: HEX.lightBlue } }, { text: body, options: { color: C.background1 } }],
+      { x: 7.2, y: 2.35 + i * 0.86, w: 5.3, h: 0.82, fontSize: 14.5 });
+  });
+  txt(s, "Thank you. Questions?", { x: 0.8, y: 5.95, w: 7, h: 0.55, fontSize: 28, bold: true, color: C.background1 });
   const kept = [1, 5, 8, 12, 15, 19, 22, 26];
   for (let i = 0; i < 28; i++) {
     const isKept = kept.includes(i), isWin = i === 10 || i === 11;

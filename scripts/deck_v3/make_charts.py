@@ -65,32 +65,6 @@ def simple_bars(name, size, labels, stats, colors, ylim, step, ylabel):
     save(fig, name)
 
 
-def e14_speed():
-    """E14: ms per token at a 50% budget, unmodified vs Linux hints vs pager, each at its best thread count."""
-    e = D["e14"]
-    keys = [("normal_t4", "Unmodified", ORANGE), ("sequential_t4", "Sequential\nhint", PURPLE),
-            ("stream_t3", "Full\nhints", "#B9A3D3"), ("pager_t3", "Pager", BLUE)]
-    fig, axes = plt.subplots(1, 2, figsize=(9.5, 5.0), layout="constrained")
-    for ax, m in zip(axes, ["3b", "8b"]):
-        st_ = [e[m][k]["ms"] for k, _, _ in keys]
-        mean = [s["mean"] for s in st_]
-        sd = [s["sd"] for s in st_]
-        bars = ax.bar(range(4), mean, color=[c for _, _, c in keys], width=0.66, yerr=sd, error_kw=ERR)
-        for i, b in enumerate(bars):
-            ax.annotate(f"{mean[i]:,.0f}", (b.get_x() + b.get_width() / 2, mean[i] + sd[i]), xytext=(0, 4),
-                        textcoords="offset points", ha="center", va="bottom", fontsize=13, color=INK,
-                        fontweight="bold" if keys[i][0] == "pager_t3" else "normal", linespacing=1.15)
-        ax.set_xticks(range(4), [lab for _, lab, _ in keys])
-        ax.tick_params(axis="x", labelsize=12)
-        top, step = (1600, 400) if m == "3b" else (3200, 800)
-        ax.set_ylim(0, top)
-        ax.yaxis.set_major_locator(FixedLocator(np.arange(0, top + 1, step)))
-        ax.yaxis.set_major_formatter(comma)
-        ax.set_title("3B model" if m == "3b" else "8B model")
-    axes[0].set_ylabel("ms per token (lower is better)")
-    save(fig, "c24_hints_speed")
-
-
 def main():
     # Read size (slide 7) and worker count (slide 8). Unmodified's read size is inferred, not measured:
     # read_ahead_kb=128 on the VMs, doubled to 256 KB for the model file by llama.cpp's
@@ -243,84 +217,34 @@ def main():
         ax.set_title("3B model" if m == "3b" else "8B model")
     save(fig, "c20_slow_disk")
 
-    # 07 no limit: every run
-    sys_ = [("normal", "Unmodified", ORANGE), ("anon", "Anonymous\nload", PURPLE), ("pager", "Pager", BLUE)]
-    jit = [-0.16, -0.08, 0, 0.08, 0.16]
-    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.4), layout="constrained", sharey=True)
-    for ax, m in zip(axes, ["3b", "8b"]):
-        f = D["fig07"][m]
-        for j, (k, lab, c) in enumerate(sys_):
-            v = f[k]["values"]
-            ax.scatter([j + jit[r] for r in range(len(v))], v, s=85, color=c, alpha=0.9, zorder=3, edgecolor="white", lw=0.8)
-            med = f[k]["median"]
-            ax.plot([j - 0.28, j + 0.28], [med, med], color=INK, lw=2.5, zorder=4)
-            ax.annotate(f"{med:,.0f} ms", (j + 0.3, med), xytext=(4, 0), textcoords="offset points", va="center",
-                        fontsize=13, color=INK)
-        ax.set_xticks(range(3), [s[1] for s in sys_])
-        ax.set_xlim(-0.5, 2.85)
-        ax.set_ylim(0, 1000)
-        ax.yaxis.set_major_locator(FixedLocator(np.arange(0, 1001, 200)))
-        ax.yaxis.set_major_formatter(comma)
-        ax.set_title("3B model" if m == "3b" else "8B model")
-    axes[0].set_ylabel("ms per token")
-    save(fig, "c21_no_limit")
+    # 07 no limit (c21_no_limit): no longer drawn. Its slide was removed on 2026-11-18.
 
-    # 06 huge pages
-    sw, inf = D["fig06"]["sweep"], D["fig06"]["inference"]
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12.15, 4.3), layout="constrained", gridspec_kw={"width_ratios": [1, 1.55]})
-    med = [sw["4k_seq"]["median"], sw["2m_thp"]["median"]]
-    lo = [med[0] - sw["4k_seq"]["min"], med[1] - sw["2m_thp"]["min"]]
-    hi = [sw["4k_seq"]["max"] - med[0], sw["2m_thp"]["max"] - med[1]]
-    b = a1.bar(["4 KB pages", "2 MB huge pages"], med, color=[BLUE, PURPLE], width=0.6, yerr=[lo, hi], error_kw=ERR)
-    bar_labels(a1, b, lambda v: f"{v:.2f}", errs=hi)
-    a1.set_ylim(0, 10.5)
-    a1.yaxis.set_major_locator(FixedLocator(np.arange(0, 10.1, 2)))
-    a1.set_ylabel("GB/s (higher is better)")
-    a1.set_title("Memory sweep, 1 thread", loc="left")
+    # 06 huge pages, simplified on 2026-11-18 at Smruthi's request: inference only, normal vs huge pages.
+    # The 1-thread memory sweep (+11%) is now a sentence on the slide, not a second panel.
+    inf = D["fig06"]["inference"]
+    fig, ax = plt.subplots(figsize=(7.4, 5.1), layout="constrained")
     x = np.arange(2)
     pg = [inf["3b"]["pager"], inf["8b"]["pager"]]
     hg = [inf["3b"]["huge"], inf["8b"]["huge"]]
-    b1 = a2.bar(x - 0.2, [s["mean"] for s in pg], 0.38, color=BLUE, label="Pager", yerr=[s["sd"] for s in pg], error_kw=ERR)
-    b2 = a2.bar(x + 0.2, [s["mean"] for s in hg], 0.38, color=PURPLE, label="Pager + huge pages",
-                yerr=[s["sd"] for s in hg], error_kw=ERR)
-    bar_labels(a2, b1, lambda v: f"{v:,.0f}", errs=[s["sd"] for s in pg])
-    bar_labels(a2, b2, lambda v: f"{v:,.0f}", errs=[s["sd"] for s in hg])
-    a2.set_xticks(x, ["3B model", "8B model"])
-    a2.set_ylim(0, 1750)
-    a2.yaxis.set_major_locator(FixedLocator(np.arange(0, 1601, 400)))
-    a2.yaxis.set_major_formatter(comma)
-    a2.set_ylabel("ms per token (lower is better)")
-    a2.set_title("Inference at a 50% budget", loc="left")
-    a2.legend(loc="upper left", ncol=2)
+    err = dict(ERR, ecolor=MUTED, elinewidth=1.1, capsize=4, capthick=1.1)
+    b1 = ax.bar(x - 0.2, [s["mean"] for s in pg], 0.38, color=BLUE, label="Normal 4 KB pages",
+                yerr=[s["sd"] for s in pg], error_kw=err)
+    b2 = ax.bar(x + 0.2, [s["mean"] for s in hg], 0.38, color=PURPLE, label="2 MB huge pages",
+                yerr=[s["sd"] for s in hg], error_kw=err)
+    bar_labels(ax, b1, lambda v: f"{v:,.0f}", errs=[s["sd"] for s in pg], size=16)
+    bar_labels(ax, b2, lambda v: f"{v:,.0f}", errs=[s["sd"] for s in hg], size=16)
+    ax.set_xticks(x, ["3B model", "8B model"])
+    ax.tick_params(axis="x", labelsize=16)
+    ax.set_ylim(0, 1750)
+    ax.yaxis.set_major_locator(FixedLocator(np.arange(0, 1601, 400)))
+    ax.yaxis.set_major_formatter(comma)
+    ax.set_ylabel("ms per token (lower is better)")
+    ax.legend(loc="upper left", ncol=2, fontsize=15)
     save(fig, "c22_huge_pages")
 
-    # E13 hints: the share of the model read from disk per token, with and without MADV_SEQUENTIAL.
-    # E13 counted the total read over a traced run of 18 passes over the model (16 tokens, plus the
-    # warm-up and the prompt), so total / 18 is the average share per pass. Shown as a percent with a
-    # "whole model" line, because "model size read in 18 passes" (17.9x) was unclear to Smruthi.
-    e = D["e13"]
-    fig, ax = plt.subplots(figsize=(6.4, 5.3), layout="constrained")
-    x = np.arange(2)
-    dflt = [100 * e[m]["default"] / 18 for m in ("3b", "8b")]
-    seq = [100 * e[m]["sequential"] / 18 for m in ("3b", "8b")]
-    ax.axhline(100, color=MUTED, lw=1.4, ls="--", zorder=1)
-    ax.text(1.62, 102, "the whole model", color=MUTED, fontsize=13, ha="right", va="bottom")
-    b1 = ax.bar(x - 0.2, dflt, 0.38, color=ORANGE, label="No hint", zorder=2)
-    b2 = ax.bar(x + 0.2, seq, 0.38, color=PURPLE, label="Sequential hint", zorder=2)
-    for b in list(b1) + list(b2):  # labels inside the bar tops, clear of the 100% line
-        v = b.get_height()
-        ax.text(b.get_x() + b.get_width() / 2, v - 3, f"{v:.0f}%", ha="center", va="top",
-                fontsize=15, color="white", fontweight="bold")
-    ax.set_xticks(x, ["3B model", "8B model"])
-    ax.set_xlim(-0.6, 1.65)
-    ax.set_ylim(0, 112)
-    ax.yaxis.set_major_locator(FixedLocator(np.arange(0, 101, 25)))
-    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.0f}%"))
-    ax.set_ylabel("Share of the model read from disk per token")
-    ax.legend(loc="lower left", ncol=2, bbox_to_anchor=(0, 1.0), borderaxespad=0.2, fontsize=13)
-    save(fig, "c23_hints")
+    # E13 hints chart (c23_hints): no longer drawn. Its slide was merged into the E14 slide on 2026-11-18.
 
-    e14_speed()
+    # E14 hints chart (c24_hints_speed): no longer drawn. Its slide was removed on 2026-11-18.
 
     print("charts written to", CH)
 

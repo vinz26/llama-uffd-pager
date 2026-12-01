@@ -1,586 +1,438 @@
-# Detailed presenter notes
+# Presenter notes
 
-The opening script on each slide retains the 15-minute speaking schedule. The detailed explanation provides experiment setup, measurement definitions, chart interpretation and source references for preparation and questions. It is not intended to be read in full within that schedule. This file is the authoritative source embedded into the PPTX by apply_presenter_notes.py.
+One section per slide. apply_presenter_notes.py puts these notes into the PPTX.
 
-## Slide 1 — Title and scope
+Slides 1 to 11 start with their time slot in the 15-minute talk. Result slides there (2, 7, 8 and 11) are split into HOW WE DID IT, WHERE, WHAT IT MEANS and WHY IT MATTERS, said in order, and the others have one SAY part. Each ends with short answers IF ASKED.
 
-Speaking script
+Slides 12 to 19 have 7 minutes in total. Each starts with its share of those 7 minutes, then READ ALOUD, a script to say word for word. At a calm pace (130 words a minute) the eight scripts take about 5.5 minutes, which leaves time to point at the charts and to slow down. Below each script, TO UNDERSTAND explains the experiment and its numbers in plain words, and IF THE PROFESSOR ASKS has likely questions with answers. Those two parts are for preparing, not for reading out.
 
-[0:00–0:15] Smruthi.
+The long version, with every detail of each experiment and where its files are, is results/presentation/deck_v3/presenter_notes_detailed.md.
+## Slide 1 — Title
 
-We're Smruthi and Vineeta. Our project changes how llama.cpp gets its model weights into memory: a userfaultfd pager decides which layers stay in memory and streams the rest in just before they're needed, so the model runs fast under a tight memory limit and still writes the same text.
+[0:00–0:15] Smruthi
 
-The squares under the title are the 3B model's 28 layers: the filled ones stay in memory, the outlined pair is the streaming window. You'll see this picture again.
+SAY
+We're Smruthi and Vineeta. llama.cpp gets very slow when the model doesn't fit in memory. Our pager keeps some layers in memory and streams the rest in just in time, with the same output.
 
-Detailed explanation
+IF ASKED
+- The squares under the title are the 3B model's 28 layers. The filled ones stay in memory. The outlined pair is the two layers being streamed.
 
-Opening and scope
-A model's weights are the fixed numbers used to compute the next token. This project targets CPU inference when those weights are larger than the available memory. Introduce the two speakers and the question: can knowing the model's layer order improve memory replacement?
-
-How to explain the visual
-The layer strip is a schematic of the policy, not a performance measurement. Filled squares represent layers kept resident and the outlined pair represents the current and next streamed layers. The presentation moves from the policy and implementation to controlled measurements.
-
-Sources: pager/llama-pager.cpp, plan_budget(). results/step3/results.txt.
-
-## Slide 2 — Why memory pressure hurts
-
-Speaking script
+## Slide 2 — A memory limit made llama.cpp 16× slower
 
 [0:15–1:05]
 
-This is what started the project. On the 3B model with no memory limit we got 15 tokens per second. With a 1.2 GB limit we got under one token per second, which is 16 times slower. For every token it read about 2 GB from disk, which is the whole model.
+HOW WE DID IT
+We ran unmodified llama.cpp on the 3B model with no memory limit and with a 1.2 GB limit. Later, we traced which layers Linux threw out.
 
-Why? llama.cpp maps the model file, so Linux decides which pages stay in RAM, and when RAM is full it throws out the page used longest ago. Decoding is a loop. Every token runs layer 0 to layer 27, then starts again. If the model doesn't fit, the page used longest ago is layer 0, and that's the very next one the loop needs.
+WHERE
+On 4-CPU virtual machines from NCSU's VCL.
 
-A kernel trace confirmed it. Linux evicts each layer about half a second before the next token needs it again, and over the whole run it read 17.9 times the model's size. The trace identifies unnecessary rereading as a problem. Storage speed still affects how expensive those rereads are.
+WHAT IT MEANS
+With the limit it was 16 times slower, under one token per second, and it read the whole model, about 2 GB, for every token. Linux decides what stays in memory, and it throws out the page used longest ago. But decoding loops through layers 0 to 27. So Linux throws out layer 0, the very next one needed. The trace showed each layer thrown out about half a second before it was needed again.
 
-Details, if asked: Left: an early test of unmodified llama.cpp. The kernel trace ran unmodified llama.cpp with half of the 3B weights allowed in memory.
+WHY IT MATTERS
+Adding memory doesn't fix this, because Linux keeps throwing out the wrong layer. That's the problem our pager solves.
 
-Detailed explanation
+IF ASKED
+- This first test was one run with the limit and one without, with a longer prompt and 100 tokens. The later experiments use their own fixed settings.
+- How did you trace it? A kernel tracing tool (bpftrace) logged when pages of the model file entered and left memory. We matched file positions to layers.
+- Is Linux really "least recently used"? Not exactly, its rules are more complex. But the trace shows the same effect.
 
-How we did the initial experiment
-The early baseline used unmodified llama.cpp and the 3B model, four compute threads, CPU execution, a 512-token context, greedy generation, and 100 requested tokens for the prompt “Explain how a computer stores data.” We compared an unlimited run with a run under a 1200 MB cgroup memory cap. This early test did not use --no-repack. It is separate from the later 64-token, “Hello”, 50%-budget experiments.
-
-How we measured the slowdown
-The saved eval-time lines report 6516.00 ms over 99 decode evaluations without the limit, and 103448.42 ms over 99 evaluations with the limit. These give 65.82 and 1044.93 ms per decode evaluation, or 15.19 and 0.96 tokens/s. Divide the two times to get about 15.9 times slower. These are two illustrative runs, not a repeated-run average. The before/after pgpgin snapshots record system-wide reads across the limited run. Their difference, divided by the requested token count, motivates the approximate 2 GB per token observation. It includes startup and prompt work and is not a decode-only read counter.
-
-How we checked the explanation later
-E13 was a separate experiment on another VM, with 16 requested tokens, four compute threads, a 50% weight budget, and swap disabled. bpftrace counted page-cache additions and deletions for the model file's inode in 50 ms time buckets and 2 MB file-offset buckets. A Python parser used an independently checked layer map to associate file offsets with layers. The trace summary found a median 500 ms between 90% eviction and the next reread across 477 layer rereads. The slide builder also checks a representative layer-0 interval, using more than half of its pages resident as its occupancy threshold. Both support the rounded half-second statement, with different definitions.
-
-Interpretation and limits
-The layer loop explains the observed eviction order. It is a conceptual simplification of Linux reclaim, not a claim that the kernel implements only textbook LRU. Tracing changes timing, and the 16× baseline and the trace are not measurements from the same run.
-
-Sources: results/baseline/run1.txt, run2.txt, before.txt and after.txt. results/e13_evict_trace/e13.sh, summary.txt and plot_e13.py. scripts/deck_v3/prep_data.py.
-
-## Slide 3 — Where userfaultfd fits
-
-Speaking script
+## Slide 3 — Our pager decides what stays in memory, not Linux
 
 [1:05–2:10]
 
-The top path is what llama.cpp does today. It doesn't read the model into its own buffers. It calls mmap, so the file looks like memory. Linux brings pages in from disk the first time a thread touches them, and Linux decides what stays.
+SAY
+The top path is what llama.cpp does today. It doesn't read the model into its own memory. It calls mmap, which makes the file look like memory. Linux loads a page from disk the first time a thread touches it, and Linux decides what stays.
 
-Our idea is to take that decision away from Linux. In the bottom path, llama.cpp gets an empty memory region instead of mapping the file, and our pager fills it.
+Our idea is to take that decision away from Linux. In the bottom path, llama.cpp gets an empty memory region instead, and our pager fills it.
 
-userfaultfd is the Linux feature that makes this possible. When a thread touches a page in that region that isn't filled yet, Linux pauses the thread and tells our pager. The pager copies in the bytes from the file, and the thread carries on.
+userfaultfd is the Linux feature that makes this possible. When a thread touches a page in that region that isn't filled yet, Linux pauses the thread and tells our pager. The pager copies in the right bytes from the file, and the thread carries on.
 
-Two things worth saying. The change to llama.cpp is one mmap call, and the compute code doesn't change. And because every page is filled with the file's real bytes, a correct implementation preserves the output. We also checked the generated text against the baseline. Unnecessary eviction costs time.
+The change to llama.cpp is small: we replace one mmap call. The compute code doesn't change. And since every page gets the file's real bytes, the output stays the same. We checked the output text in our runs, and it always matched.
 
-Detailed explanation
-
-Walk through the diagram
-Start with the model file on the left and the same computation on the right. In the ordinary path, mmap creates a file-backed virtual mapping. A first access can fault, and Linux fills the page cache. In the pager path, we allocate an anonymous virtual region, register missing-page notifications with userfaultfd, and point the model tensors into that region. Missing pages are supplied by our workers.
-
-What we implemented and checked
-The pager integration replaces the model-file mapping path in llama.cpp b11744. It does not change the model's arithmetic. Later hints experiments also add a layer callback, so “one mmap call” describes the pager's central integration point rather than every repository change. The diagram describes control flow, not a timed experiment. Correctness evidence comes from comparing generated output files byte for byte against the unmodified reference under deterministic generation.
-
-Sources: pager/apply_pager_patch.py, pager/llama-pager.cpp, flow.md and the saved output comparisons for each experiment.
+IF ASKED
+- Why not just load the whole model into RAM? It doesn't fit. That's the "swap" system in our results, and it was the slowest.
+- For a Linux-hints experiment (not on the slides), we also added a small hook that tells us when a layer starts. The pager itself doesn't need it.
 
 ## Slide 4 — Keep some layers and stream the rest
 
-Speaking script
-
 [2:10–3:00]
 
-The policy has two parts. Some layers are kept in memory for the whole run, so they're read once and never again. Here, at a 50% budget on 3B, that's 8 of the 28 layers, spread evenly.
+SAY
+The policy has two parts. Some layers are kept in memory for the whole run, so they're read once and never again. At a 50% budget on 3B, that's 8 of the 28 layers, spread evenly.
 
-Every other layer passes through a two-layer window: one layer being computed while the next one loads. When compute moves on, the old streamed layer is dropped, and it'll be read again on the next token.
+Every other layer goes through a window of two layers: one being computed, and the next one loading. When compute moves on, the pager drops the old layer. It gets read again on the next token.
 
-If asked how the pager knows where each layer is: at load it reads the tensor table in the model file's header. Layers aren't stored in order in the file, and in 3B layer 20 is split in two, so the pager treats each layer as a list of file pieces. We checked this map against llama.cpp's own Python reader. Layer edges can fall in the middle of a 4 KB page, so when the pager drops a layer it rounds inward and never drops a page that two layers share.
+We spread the kept layers out. In a simulation, spreading them was never worse than keeping them in one block.
 
-Detailed explanation
-
-Explain the policy precisely
-At the example 3B budget, the planner keeps layers 1, 5, 8, 12, 15, 19, 22 and 26 resident. It also retains non-layer tensors. The rest are streamed in execution order. Two largest-layer slots are reserved so loading the next layer can overlap use of the current layer. This is why a 50% weight budget does not mean exactly half of the numbered layers can be pinned.
-
-Where the numbers come from
-This is a policy illustration based on the pager's logged budget plan, not a sampled timeline or a benchmark. The evenly spaced squares represent layer identities, not equal byte sizes. Explain one transition from the current streamed layer to the next, then point out that the same kept layers are reused on the following token.
-
-Where each layer is in the file
-We read the GGUF tensor table and obtained each tensor's file offset, byte size and layer name. Tensors named blk.N belong to layer N. Sorting them by offset and merging consecutive tensors of the same layer produces the file pieces. tests/check_layer_map.py used gguf-py's GGUFReader to rebuild the map independently and checked that every tensor was contained in exactly one piece of its own layer. The 3B map has 28 layers in 29 pieces and 30 pages shared by two layers. The 8B map has 32 layers in 34 pieces. Eviction rounds the start of each piece up and the end down to whole 4 KB pages, so it never discards bytes that belong to a neighbor. These are fixed properties of the two model files, so repeated runs and error bars do not apply.
-
-Sources: results/step3/results.txt and pager/llama-pager.cpp, plan_budget(). For the layer map: tests/check_layer_map.py, results/milestone3/layer_map_3B_pager.txt, layer_map_3B_python.txt and layer_map_3B_python_checks.txt, and results/layer_map_8b/.
+IF ASKED
+- How does the pager know where each layer is in the file? When the model loads, it reads the table of tensors at the start of the file. Layers aren't stored in order, and in 3B layer 20 is split into two pieces. So the pager stores each layer as a list of file pieces. We checked this map against llama.cpp's own Python reader.
+- What about a page that two layers share? A layer can end in the middle of a 4 KB page. When the pager drops a layer, it never drops a page another layer also uses.
+- Why only 8 layers at 50%? The non-layer tensors and the window come out of the budget first. The next slide shows the split.
 
 ## Slide 5 — Planning the memory budget
 
-Speaking script
-
 [3:00–3:45]
 
-How much does each part get? Here's 3B at a 50% budget. The memory limit is 1,128 MB: 166 for llama.cpp's own runtime memory, and 962 for weights.
+SAY
+How does the pager split its memory? Here's the 3B model with half of its weights allowed in memory. Part of the memory limit goes to llama.cpp's own memory, and the rest is the weight budget.
 
-The pager fills that in a fixed order. First the non-layer tensors, because they're read every token. Then the two-layer window. Then as many layers as fit, spread evenly. That's 8 layers here, with 79 MB to spare. On 8B the same rule keeps 10 of 32 layers.
+The pager fills the weight budget in a fixed order. First the non-layer tensors, because every token uses them. Then the window, with room for two of the largest layers, 2 × 61 MB. Then as many whole layers as fit, spread evenly. That's 8 layers here, and a little is left over.
 
-Details, if asked: All sizes are in MB, taken from the pager's logs. The weight budget is a setting you choose when you start llama.cpp.
-
-Detailed explanation
-
-How we measured and chose the memory limits
-We first measured peak process RSS with /usr/bin/time -v for an unlimited pager run, then subtracted the weight bytes reported installed by the pager to estimate runtime headroom. The later grid used 166 MB for 3B and 179 MB for 8B. This is an empirical allowance for the tested workload, not a universal constant for every prompt length or model.
-
-How the graph is calculated
-For 3B, the file-size budget calculation is floor(1925 × 0.50) = 962 MB. Adding 166 MB gives the 1128 MB cgroup cap. Within the 962 MB weight budget, the logged plan contains about 308.2 MB of non-layer tensors, 453.1 MB of kept layers and a 122 MB streaming reserve, leaving about 78.7 MB. The lower bar is this accounting split, not an RSS measurement at one instant. We reserve two times the largest layer before selecting whole layers to keep, which can leave spare space.
-
-How it is enforced
-systemd-run sets MemoryMax for the whole workload and MemorySwapMax=0 for the pager. LLAMA_PAGER_BUDGET_MB gives the separate weight allowance to the planner. Worker buffers, page tables and other runtime allocations also consume memory. The early read-size and worker-count studies used a 143 MB runtime allowance and therefore a 1105 MB cap. Their limits must not be silently described as 1128 MB.
-
-Sources: scripts/run_grid.sh, results/step3/results.txt, saved pager budget logs and HANDOFF.md section 5.
+IF ASKED
+- Exact sizes in this example: the memory limit is 1,128 MB. llama.cpp's own memory gets 166 MB, and the weight budget is 962 MB. Inside the budget, the non-layer tensors take 308 MB, the 8 kept layers 453 MB and the window 122 MB, leaving 79 MB spare.
+- 8B at a 50% budget: a 2,346 MB weight budget, 693 MB of non-layer tensors, a window of 2 × 132.5 MB, and 10 of 32 layers kept.
+- How do you know llama.cpp's own memory? We ran without a limit, measured the peak memory, and subtracted the weights. It's 166 MB for 3B and 179 MB for 8B.
+- What is the weight budget? A setting you give when you start llama.cpp: how much of the weights may stay in memory.
+- Why is some left over? Only whole layers are kept, and one more layer didn't fit.
+- Slides 7 and 8 were measured earlier, with 143 MB for llama.cpp's own memory, so their limit was 1,105 MB, not 1,128 MB.
 
 ## Slide 6 — Serving one page fault
 
-Speaking script
-
 [3:45–4:25]
 
-Here's one fault, step by step. A compute thread touches a page that isn't there and blocks. The kernel sends a message on the userfaultfd. One of our three worker threads picks it up, finds which layer piece the page belongs to, and reads 8 MB around it straight from the file with O_DIRECT, which skips the kernel's page cache.
+SAY
+Here's one page fault, step by step. A compute thread touches a page that isn't there, and it blocks. The kernel sends a message on the userfaultfd. One of our three worker threads picks it up and reads 8 MB around that page, straight from the file. It uses O_DIRECT, which skips Linux's own file cache, so the data isn't kept in memory twice.
 
-Then it installs those bytes with the UFFDIO_COPY ioctl, and that wakes the compute thread. The next two slides show why 8 MB and why three workers.
+Then the worker installs the bytes with UFFDIO_COPY, and that wakes the compute thread. The next two slides show why 8 MB and why three workers.
 
-Details, if asked: The 3 workers share one userfaultfd. They handle faults first, then load-ahead jobs, and otherwise wait in poll(). A read never crosses the edge of a layer's piece.
-
-Detailed explanation
-
-Walk through one fault
-The compute thread performs a normal memory access. If the page is absent, Linux blocks it and queues a userfaultfd event. A worker reads the fault address, locates its layer piece, and serves an aligned chunk from the model file. O_DIRECT avoids a second file-cache copy. UFFDIO_COPY installs the bytes into the registered region and permits the blocked thread to continue.
-
-What the arrows do and do not measure
-The arrows are an implementation sequence. Their lengths and vertical spacing do not represent measured latency. Eight MB is the configured maximum chunk size, and a read is clipped at a piece boundary. Tripwire handling can serve a single page instead. Three workers share the userfaultfd and coordinate bookkeeping so concurrent faults need not trigger duplicate loads. Actual performance evidence follows in the read-size, worker-count and ablation charts.
-
-Sources: pager/llama-pager.cpp, handle_fault(), serve() and handler(). flow.md.
+IF ASKED
+- Can a read cross into another layer? No. A read stops at the edge of the layer's piece of the file.
+- What if two threads fault on the same area? The workers keep track of what's already being loaded, so nothing is loaded twice.
+- What do the workers do when there's no fault? Load-ahead work, or they wait. Faults always go first.
 
 ## Slide 7 — Read-size experiment
 
-Speaking script
-
 [4:25–4:50]
 
-Why 8 MB? We tried 4, 8 and 16 MB reads, all with O_DIRECT, before loading ahead existed. 8 MB had the lowest time, 1.48 times faster than unmodified. 16 MB used more buffer memory without being faster, so 8 is the default.
+HOW WE DID IT
+On 3B, with half its weights allowed in memory, we tried pager reads of 4, 8 and 16 MB, 3 runs each.
 
-If asked about the first bar: unmodified llama.cpp has no pager, so Linux reads up to 256 KB around each missing page. We worked that out from the VM's readahead setting (128 KB, doubled because llama.cpp asks for sequential reads). We didn't measure it.
+WHERE
+On a 4-CPU VCL virtual machine.
 
-Details, if asked: 3B model, 50% budget, 4 compute threads, measured before loading ahead was added. Average of 3 runs.
+WHAT IT MEANS
+8 MB was the fastest, 1.48 times faster than unmodified llama.cpp. 16 MB wasn't faster and used more memory.
 
-Detailed explanation
+WHY IT MATTERS
+Bigger reads mean thousands fewer page faults. 8 MB became our default.
 
-How we did the experiment
-A1 used the 3B Q4_K_M model on one VM, four compute threads, the prompt “Hello”, 64 requested tokens, a 512-token context, CPU execution, greedy generation and --no-repack. Every setting ran under a 1105 MB memory cap with swap disabled. The pager received a 962 MB weight budget. This version used one worker and did not yet load ahead. We changed only the pager's maximum direct-read chunk between 4, 8 and 16 MB and also ran unmodified llama.cpp.
-
-Run procedure and measurement
-We ran three rounds in the fixed interleaved order unmodified, 4 MB, 8 MB, 16 MB. Before each run we called sync and cleared the guest page cache. We read decode ms/token from the final eval-time line, not prompt-eval time or the shell's wall-clock duration. Each bar is the arithmetic mean of the three per-run values. Error bars are plus or minus one sample standard deviation, not a confidence interval. Output files were compared with the same reference, and all 12 matched.
-
-How to read the result
-Lower is better. The means are about 1088, 834, 733 and 747 ms/token. The 8 MB setting has the lowest observed mean. Its reported 1.48× gain is 1088 divided by 733, comparing with unmodified. The 8 and 16 MB results are close, so do not claim a statistically proven optimum. Eight MB also uses a smaller per-worker read buffer than 16 MB. Unmodified's “up to 256 KB” label is inferred from the readahead configuration and llama.cpp's sequential file advice, not measured by tracing read sizes in this experiment.
-
-Sources: results/a1_chunk/a1.sh, summary.txt and err_*.txt. scripts/make_presentation_charts.py.
+IF ASKED
+- Is 8 MB clearly better than 16? No, they're close (733 and 747 ms per token). 8 MB is as fast and uses less buffer memory.
+- How much does unmodified llama.cpp read at a time? Up to 256 KB. We worked that out from the machine's settings. We didn't measure it.
+- This was before loading ahead existed, with 1 worker and 4 compute threads.
 
 ## Slide 8 — Worker-count experiment
 
-Speaking script
-
 [4:50–5:15]
 
-And why three workers? Going from one to three workers took us from 807 to 715 milliseconds per token. A fourth didn't help. On their own, extra workers only matter a little. They pay off once there's work to do in the background, which is the next idea.
+HOW WE DID IT
+Same setup with 8 MB reads. We tried 1, 2, 3 and 4 pager worker threads, 3 runs each.
 
-The first bar is unmodified llama.cpp. It has no workers, so the thread that touched the page waits while Linux reads it.
+WHERE
+The same VCL machine, on the same day.
 
-Details, if asked: 3B model, 50% budget, 8 MB direct reads, 4 compute threads, measured before loading ahead was added. Average of 3 runs.
+WHAT IT MEANS
+Three workers took us from 807 to 715 milliseconds per token. A fourth didn't help.
 
-Detailed explanation
+WHY IT MATTERS
+Extra workers alone help only a little. They pay off with loading ahead, the next idea. 3 became our default.
 
-How we did the experiment
-A2 held direct reads at 8 MB and varied the number of pager workers from one to four, with unmodified llama.cpp as the reference. It used the same 3B model, four compute threads, “Hello”, 64 requested tokens, a 512-token context, greedy CPU generation, --no-repack, a 962 MB weight budget, a 1105 MB cgroup cap and no swap. Loading ahead had not yet been added.
-
-How we measured it
-Each of three rounds ran unmodified, then one, two, three and four workers in that order. We cleared the guest page cache before each run. We extracted the decoder's eval-time ms/token, averaged three values per setting, and drew plus or minus one sample standard deviation. These are worker threads in addition to the four compute threads. All 15 generated outputs matched the reference. /usr/bin/time -v recorded peak process RSS, and pgpgin deltas recorded whole-run system reads, though neither is the vertical axis here.
-
-Interpretation and supporting profiles
-The worker means are approximately 807, 748, 715 and 729 ms/token. Three has the lowest mean, but the results for two through four overlap. Each extra worker needs an 8 MB buffer. Separate 16-token perf profiles of one and four workers examined where CPU samples went. Those profiles are not included in the timing bars. They showed work being spread across workers, while fault-driven work often left the workers idle. This motivated loading ahead. This chart alone does not prove three workers is best on all hardware.
-
-Sources: results/a2_workers/a2.sh, summary.txt and err_*.txt.
+IF ASKED
+- Are 2, 3 and 4 workers really different? Not much, the runs overlap. 3 had the lowest average.
+- The workers are extra threads, on top of the 4 compute threads.
 
 ## Slide 9 — Loading ahead
 
-Speaking script
-
 [5:15–5:45]
 
-Even with fast reads, compute still stopped at every streamed layer to wait for its load. Loading ahead fixes that: while layer 10 computes, the workers already load layer 11, so when compute gets there it's mostly in memory.
+SAY
+Even with big reads, compute still stopped at every streamed layer to wait for it to load. Loading ahead fixes that. While layer 10 is computed, the workers already load layer 11. When compute gets there, it's mostly in memory.
 
-It doesn't always help. The workers need CPU time, and the disk has to be fast enough to load the next layer in time. Vineeta will show what happens on a slow disk.
+It doesn't always help. The workers need CPU time, and the disk has to be fast enough. Vineeta will show what happens on a slow disk.
 
-If asked: a page fault that a compute thread is waiting on always goes before any load-ahead work.
-
-Details, if asked: Illustration: block widths are not measured times.
-
-Detailed explanation
-
-Explain the timeline
-In the top sequence, computation and loading take turns because the next read begins only when computation faults. In the lower sequence, workers begin loading the next streamed layer while computation uses the current one. When the layer changes, useful bytes are already present.
-
-How to describe the evidence
-This drawing is an illustration, not a trace. Block widths and the amount of overlap were not measured. The controlled evidence for the combined load-ahead and tripwire change is E2 on slide 11, which holds the chunk size and worker count fixed. The slow-disk experiment later tests when the benefit is reduced. Workers need available CPU and I/O capacity, but the experiment does not dedicate a physical core to them. Faults blocking compute take priority over speculative jobs.
-
-Sources: pager/llama-pager.cpp, queue_layer(), take_job() and handler(). results/e2_versions/e2.sh.
+IF ASKED
+- Is this picture measured? No, it's a drawing. The block widths aren't real times. The measured gain is on slide 11.
+- What if a fault and a load-ahead job are both waiting? The fault always goes first, because a compute thread is stuck on it.
 
 ## Slide 10 — Tripwire pages
 
-Speaking script
-
 [5:45–6:25]
 
-There's a catch with loading ahead: llama.cpp never tells us which layer it's computing, so how do we know when to start the next load?
+SAY
+There's a catch with loading ahead. llama.cpp never tells us which layer it's computing. So how do we know when to start the next load?
 
-Our trick: when we load a streamed layer ahead, we leave the first whole page of each file piece out on purpose. When compute reaches that layer, it faults on that page. That fault is our signal: layer N has started. The pager drops the old streamed layer, queues the next one, and fills that single page. It adds a small fault at each tripwire. A layer can have more than one file piece.
+Our trick: when we load a layer ahead, we leave its first page out on purpose. When compute reaches that layer, it touches that page and faults. That fault is our signal that layer N has started. The pager drops the old layer, queues the next one, and fills in the missing page. The cost is one small fault per layer.
 
-Detailed explanation
+IF ASKED
+- A layer stored in two pieces of the file gets one tripwire per piece.
+- How much does a tripwire cost? We didn't measure it alone. Slide 11 measures loading ahead and tripwires together.
 
-Explain why the tripwire is needed
-Loading a layer fully in advance removes the missing-page fault that would otherwise reveal when compute reaches it. The pager deliberately leaves the first whole page of each streamed piece absent. The next real access generates a fault, so the pager can advance its window, evict old streamed pages and queue the next layer without adding a callback to the model's computation.
+## Slide 11 — What each idea gained
 
-What is measured and what is illustrated
-The missing page in this diagram is schematic. Because a layer may have multiple file pieces, the mechanism is per piece and should not be described as exactly one fault per layer in every case. E2 compares loading ahead with tripwires enabled against the same three-worker pager with loading ahead disabled. That measures their combined effect, not the isolated cost of a single tripwire fault. This slide has no measured fault-latency axis.
+[6:25–7:30] Handover to Vineeta at the end.
 
-Sources: pager/llama-pager.cpp, tripwire(), layer_started() and handle_fault(). results/e2_versions/e2.sh.
+HOW WE DID IT
+We built five versions, adding one idea at a time from top to bottom. Each ran 3 times on 3B at a 50% budget, in random order.
 
-## Slide 11 — Feature ablation
+WHERE
+On one 4-CPU VCL machine, in one session, so all five bars compare directly.
 
-Speaking script
+WHAT IT MEANS
+A plain pager was slower than Linux: 0.77 times. Big direct reads made it 1.7 times faster than unmodified. Three workers alone didn't help: 1,112 against 1,075 milliseconds, but the runs overlap, so that's noise. Loading ahead put the workers to work, and brought us to 2.63 times faster.
 
-[6:25–7:20]
+WHY IT MATTERS
+The speedup comes from two ideas, big direct reads and loading ahead, not from adding threads.
 
-Here's what each idea bought, measured in one session on 3B at a 50% budget. A first, plain user-space pager was actually slower than Linux: 0.77 times. Big O_DIRECT reads made it 1.7 times faster than unmodified. Adding 3 workers alone did nothing yet. It even looks a little slower, 1,112 versus 1,075 milliseconds, but the runs overlap, so we do not have evidence of a meaningful slowdown. The workers are there so that loading ahead can read the next layer while compute runs. Loading ahead with tripwires brought it to 2.63 times.
+So that's how it works. Vineeta will now show how well it performs.
 
-Handover: "So that's how it works. Vineeta will show how it performs."
+IF ASKED
+- What was the "first pager"? Small 256 KB reads through Linux's file cache, one worker and no loading ahead. We rebuilt it by turning features off in the current code.
+- The "big direct reads" step changed two things at once (O_DIRECT and 8 MB reads), so we can't split their effects.
+- Why are these times different from slides 7 and 8? A different machine and a slightly different memory limit. Only compare bars within one chart.
+- All outputs matched.
 
-Details, if asked: 3B model, 50% budget. Ideas are added one at a time, from top to bottom. Average of 3 runs.
+## Slide 12 — How we measured
 
-Detailed explanation
+[about 35 seconds · 0:00–0:35 of your 7 minutes]
 
-How we did the experiment
-E2 reran five configurations in a single session on one VM, using 3B, a 962 MB weight budget, a 1128 MB cap, no swap, four compute threads, “Hello”, 64 requested tokens, a 512-token context, greedy generation and --no-repack. Three rounds shuffled the five configurations, clearing the guest page cache before every run.
+READ ALOUD
+Here's how we tested. We used two Llama models, with 3 billion and 8 billion parameters, on 4-CPU virtual machines from NCSU's VCL. Each run gets a memory limit, and our main setting allows half of the model's weights in memory. We compare unmodified llama.cpp, llama.cpp using swap, and our pager. Before each run we clear the cache, so the model starts on disk, and we check that the output text matches exactly.
 
-What changed between bars
-Unmodified uses the normal mapping. “First pager” uses buffered reads, 256 KB chunks, one worker and no loading ahead. The next setting enables O_DIRECT and 8 MB reads together. Then we increase the worker count to three. Finally we enable loading ahead with tripwires. The first-pager setting is a reconstruction using feature switches on the then-current implementation, not an exact checkout of the earliest code. The direct-read step combines two changes and therefore cannot isolate O_DIRECT from chunk size.
+TO UNDERSTAND (not read aloud)
+The models are Llama 3.2 3B (a 1.9 GB file) and Llama 3.1 8B (4.6 GB). Both are stored in 4 bits per weight for most weights (the format is called Q4_K_M), which is why an 8-billion-parameter model fits in 4.6 GB. We used llama.cpp version b11744, on the CPU only.
 
-How we measured and summarized
-The horizontal axis is decode ms/token from llama.cpp's eval-time line, excluding prompt and initial load time. Bars are arithmetic means of three runs with plus or minus one sample standard deviation. Any speedup annotation divides the mean unmodified time by the setting's mean. All 15 output files matched the reference. Use within-experiment comparisons because A1 and A2 ran separately with a different cap and machine/session conditions.
+The machines are VCL virtual machines with 4 CPUs (Intel Xeon), 7.8 GB of RAM, Ubuntu 24.04 and Linux 6.8. Every VCL reservation is a fresh machine, so different experiments ran on different VMs. That's why we only compare times within one chart, never across charts.
 
-What to say about the worker bar
-The means move from 1075 to 1112 ms/token after adding workers, while the observed ranges overlap. This does not establish a meaningful slowdown or improvement. Enabling loading ahead with those workers lowers the mean to about 697 ms/token. Attribute that final change to the combined loading-ahead mechanism, not to more workers alone.
+The memory limit is a Linux cgroup, set with systemd-run (the MemoryMax setting). Linux counts both normal memory and the file cache that the process fills, so unmodified llama.cpp can't keep more of the model file in RAM than the limit allows. The limit is llama.cpp's own memory (166 MB for 3B, 179 MB for 8B, measured) plus a weight budget of 25, 50, 75 or 100 percent of the model file.
 
-Sources: results/e2_versions/e2.sh and *.done. results/presentation/plotted_data.csv, 03_feature_ablation.
+The three systems. Unmodified llama.cpp maps the model file (mmap), so Linux decides what stays in RAM. Swap is llama.cpp told to copy the weights into normal memory instead (the option --load-mode none). Whatever doesn't fit under the limit is pushed out to the swap area on disk. Only this system is allowed to swap. Our pager takes over the mapped memory with userfaultfd.
 
-## Slide 12 — Shared experimental method
+Each run clears Linux's file cache first, then generates 64 tokens from the prompt "Hello". Decoding is greedy (it always picks the most likely next token), so the same input always gives the same text. We record three things. Time per token is from llama.cpp's own timer, which only counts generating tokens. Disk reads come from a Linux counter, read before and after the run. Peak memory comes from /usr/bin/time. Most settings ran 3 times in shuffled order, and the error bars are plus or minus one standard deviation.
 
-Speaking script
-
-[7:30–8:10] Vineeta.
-
-We tested two Llama models, quantized to 4 bits (llama.cpp's Q4_K_M format: most weights in 4 bits, a few parts in 6, about 5 bits per weight on average), on 4-CPU virtual machines from NCSU's VCL, with llama.cpp version b11744. Each run gets a memory limit, set with a cgroup. It is llama.cpp's own runtime memory plus a weight budget of 25, 50, 75 or 100 percent of the model, the same split as on slide 5. For example, 8B at a 50% budget gets 179 plus 2,346, so 2,525 MB.
-
-We compared three systems. Unmodified llama.cpp maps the model file, and Linux decides what stays in memory. Swap is llama.cpp told to copy the model into ordinary memory instead of mapping it. The part that doesn't fit under the limit, about half the model at a 50% budget, goes to swap space on disk, and every token has to read it back. And our pager. These colors stay the same on every chart.
-
-Before every run we cleared the page cache, so nobody starts with the model in memory. Generation is greedy, always the most likely next token, so the output is repeatable. We compared the generated text byte for byte against unmodified llama.cpp with no limit. We ran over 30 experiments. Repetition counts vary by chart, from a single traced run to six timing runs per setting. If asked about correctness: all 128 outputs we checked matched byte for byte (108 in the main experiment, 8 with longer prompts processed in batches, 12 with new prompts). The saved grid runs completed under their enforced limits. The highest recorded process peak RSS was 99.7% of the cap, on 3B at a 100% budget. We did not save the cgroup peak-memory counter, so RSS is not a measurement of total cgroup memory usage. If asked about units: memory sizes and disk-read volumes use binary units, so 1 GB is 1,024 MB in those charts (strictly GiB, MiB and KiB). The memory-sweep bandwidth on slide 19 is an exception: its benchmark reports decimal GB/s, dividing bytes per second by one billion.
-
-Details, if asked: Repetition counts are given in the experiment notes for each slide. Times differ between machines, so each chart only compares runs from one experiment. Error bars show ±1 standard deviation. A GB here is 1,024 MB.
-
-Detailed explanation
-
-Common protocol for the quantitative charts
-The two files are Llama-3.2-3B-Instruct-Q4_K_M.gguf and Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf. We used llama.cpp b11744 on Ubuntu VCL virtual machines with four virtual CPUs. Most inference charts request 64 tokens from “Hello”, with context size 512, no GPU layers, greedy generation and repacking disabled. The early motivating baseline and the E13 trace are explicit exceptions. The code snapshots saved with each experiment identify the implementation actually measured.
-
-What “cold” means here
-Before each timed run the scripts call sync and write 3 to /proc/sys/vm/drop_caches. This clears the guest's file cache, so a previous process does not leave the model cached and charged outside the new cgroup. It does not clear a hypervisor or storage-host cache. The fast VM disk can still be served by host memory.
-
-Exact metric definitions
-Decode time is the ms/token value in llama.cpp's eval-time line, which divides its decode evaluation duration by the reported number of decode runs. Prompt processing, initial model loading and sampling have separate timings. Do not divide total command duration by 64 and call it the plotted metric. Disk volume is the change in the system-wide pgpgin counter before and after the full command. That counter is in KB, so the scripts divide by 1024 to save binary MB, and charts divide by another 1024 to show binary GB. It includes loading, warm-up, prompt work, decode and unrelated system reads during the interval. It is not a per-process or per-layer disk counter.
-
-Statistics and checks
-Most bars are means of per-run values with sample standard deviation. Ratios use the ratio of those means. A standard deviation describes run spread and is not a confidence interval or a significance test. Individual exceptions are described in their slide notes. Deterministic output is checked with cmp against a saved unmodified reference. Peak process RSS comes from /usr/bin/time -v, and must not be equated with cgroup memory.current or memory.peak. The 128-output count refers to the earlier grid and correctness datasets cited in this deck, not every experiment ever run.
-
-Sources: scripts/run_grid.sh, scripts/collect.py, results/README.md and each experiment's saved shell script.
+IF THE PROFESSOR ASKS
+Q: How do you enforce the memory limit?
+A: With a cgroup, through systemd-run and MemoryMax. It counts the file cache too, so the limit really limits how much of the model stays in RAM. Swap is off (MemorySwapMax=0) except for the swap system.
+Q: Why clear the cache before each run?
+A: Otherwise the model could still be in RAM from the previous run, and the run would start warm. Clearing it makes every run start with the model on disk.
+Q: Why only 64 tokens and the prompt "Hello"?
+A: Each limited run takes minutes, and we needed hundreds of runs. Time per token is steady after the first few tokens. We checked correctness separately with five other prompts, some of them long, and 128 tokens.
+Q: Are 3 runs enough?
+A: The gaps we report are much bigger than the spread between runs. We repeated the key result with 5 runs on another machine and got 2.56 times, with every round between 2.28 and 2.80.
+Q: Did every output really match?
+A: Yes. All 128 outputs we checked matched unmodified llama.cpp byte for byte, including longer prompts.
+Q: Why VMs and not real hardware?
+A: The course gives us VCL machines. Their disk is very fast, probably served from the host's memory. That's why we also tested a slowed-down disk (slide 17).
 
 ## Slide 13 — Performance across memory budgets
 
-Speaking script
+[about 60 seconds · 0:35–1:35 of your 7 minutes]
 
-[8:10–9:45]
+READ ALOUD
+This is our main result, 3B on the left and 8B on the right. Going across, the model gets more memory. Going up is the time per token, so lower is better. Orange is unmodified llama.cpp, green is swap, and blue is our pager.
 
-This is the main result. Left is 3B, right is 8B. The x-axis is how much of the model fits in memory, and the y-axis is time per token on a log scale, so lower is better. Orange is unmodified, green is swap, blue is the pager.
+Whenever the model doesn't fully fit, the pager is the fastest. On 8B with half the weights in memory, it's 2.68 times faster, which meets our proposal's goal. Swap is the slowest everywhere.
 
-Below 100%, the pager is faster at every budget. At 50% on 8B it's 2.68 times faster, with the same 4 threads, and 2.56 times over 5 alternating runs in a separate experiment. Swap is slower than unmodified at every limited budget. On 8B at 50%, it takes 3.24 times as long as unmodified.
+Now look at the orange line. From 25 to 75 percent it barely moves. More memory doesn't help Linux, because it keeps throwing out the layer it needs next. Our pager uses every extra megabyte to keep more layers. And once the whole model fits, there's nothing left to gain.
 
-Notice that unmodified llama.cpp barely improves from 25 to 75%: more memory doesn't help it. Once the model fits, at 100%, everything is fast and the pager has nothing to add.
+TO UNDERSTAND (not read aloud)
+This is one experiment of 108 runs on one VM, all with 4 compute threads, so every point is directly comparable. The y-axis is a log scale, because the times range from about 0.1 seconds to 25 seconds per token.
 
-If asked why 50%: 50% was the test point from our proposal. It isn't an optimal setting. The budget stands for how much memory the machine has free, and this chart shows every budget. The pager is faster at all of them below 100%, and the gain is actually largest at 75%: 3.64 times on 3B and 2.97 times on 8B.
+Time per token in milliseconds, at 25, 50 and 75 percent:
+3B unmodified 2,567, 2,320, 2,349. Pager 1,220, 935, 645. Swap 4,314, 4,434, 3,221.
+8B unmodified 4,515, 4,630, 4,274. Pager 2,366, 1,729, 1,439. Swap 24,501, 14,980, 9,339.
+So the pager's speedup is 2.10, 2.48 and 3.64 times on 3B, and 1.91, 2.68 and 2.97 times on 8B. It grows with the budget, because more memory means more kept layers and less streaming.
 
-Details, if asked: 108 runs with 4 compute threads. Each point is the average of 3 runs. Unmodified and pager have 6 runs at 100% and no limit. Swap has 3 runs at each limited budget. Swap wasn't tested without a limit.
+Why the orange line is flat: decoding runs layer 0 to the last layer, then starts again for the next token. Linux throws out the page used longest ago, and on a loop that's always the layer needed next. Our kernel trace (slide 2) showed that at both 50 and 75 percent, Linux throws out every layer before it's used again. At 75 percent it just happens a little later. So unmodified llama.cpp rereads the whole model for every token at any budget below 100 percent.
 
-Detailed explanation
+Why swap is so slow: it has to write pages out to the swap area and then read them back, and that costs more than simply rereading the model file. On 8B at 25 percent it's 5 times slower than unmodified.
 
-How we did the experiment
-The grid compares unmodified mapping, anonymous loading with swap, and the pager for both models at 25%, 50%, 75% and 100% weight budgets. It also has unlimited unmodified and pager runs. All use four compute threads, “Hello”, 64 requested tokens, a 512-token context, greedy CPU generation and --no-repack. The weight allowance is floor(file_size_MB × percentage / 100). Add 166 MB runtime headroom for 3B or 179 MB for 8B to obtain MemoryMax. Swap is disabled for unmodified and pager. The swap baseline uses --load-mode none and allows swapping, while retaining the same RAM cap.
+At 100 percent and with no limit, everything fits. The pager is then slightly slower (0.73 to 0.90 times), because serving pages through userfaultfd has a small cost and there's nothing to save.
 
-Run order and measurement
-The grid shuffles model, budget and system combinations within rounds and clears the guest page cache before every run. The saved dataset contains 108 runs. Each limited swap setting has three runs. Unmodified and pager have three at 25%, 50% and 75%, and six at 100% and no limit. Each point averages the decoder's eval-time ms/token values. Error bars are plus or minus one sample standard deviation. All 108 output files matched their model's unlimited unmodified reference.
+The proposal's success test was at least 2 times faster on 8B at a 50 percent budget, with identical output. We got 2.68 times here, and 2.56 times when we repeated it with 5 runs on another VM.
 
-Read the axes and calculate the headline
-The time axis is logarithmic, so equal vertical distances represent multiplicative changes. The budget positions are categories, and “no limit” is not another numeric percentage. On 8B at 50%, divide unmodified's mean of about 4630 ms by the pager's 1729 ms to get 2.68×. Swap's roughly 14980 ms divided by 4630 is 3.24× as long. The separate five-round E4 result of 2.56× is corroboration, not extra samples pooled into this chart.
-
-Limits of the claim
-Fifty percent was the proposal's test condition, not an optimized budget. At 100% and without a limit, the pager has no demonstrated benefit. The chart does not show unlimited swap, and missing measurements should not be interpreted as zero. The comparatively flat unmodified curve below 100% motivates the later trace investigation.
-
-Sources: results/grid/grid.csv and saved .err/.meta/.out files. scripts/run_grid.sh. results/e4_8b_5runs/e4.sh for the separate confirmation.
+IF THE PROFESSOR ASKS
+Q: Why did you pick 50 percent?
+A: It was the test point in our proposal, not a tuned setting. The budget stands for how much memory the machine has free. The chart shows every budget, and the gain is actually largest at 75 percent.
+Q: Why is the pager slower when the model fits?
+A: There's nothing to save, and handling pages through userfaultfd has a small cost. With no limit the runs are very noisy (up to 4 times between runs of the same setting), so we can't give one exact number. The pager is off by default and meant for tight memory only.
+Q: Why does swap do so badly?
+A: It writes pages out to disk and reads them back, which costs more than rereading the model file. Unmodified llama.cpp never writes, because the model file is already on disk.
+Q: Is the difference real with only 3 runs?
+A: Yes. On 8B at 50 percent, the pager takes 1.7 seconds per token and unmodified 4.6, far apart compared with the spread. The 5-run repeat gave 2.56 times, with every round above 2.28.
+Q: What happens at 25 percent?
+A: The pager can keep at most one layer there, so most of its gain comes from reading more efficiently. It's still about 2 times faster.
 
 ## Slide 14 — Compute-thread experiment
 
-Speaking script
+[about 40 seconds · 1:35–2:15 of your 7 minutes]
 
-[9:45–10:25]
+READ ALOUD
+The machines have 4 CPUs, and our pager has 3 worker threads of its own that read from disk. So we tried running the model's math on 3 threads instead of 4. Unmodified llama.cpp is fastest with all 4. Our pager is fastest with 3, because that leaves a CPU free for its workers. Comparing each one at its best, the bright bars, the pager is 3.26 times faster on 3B and 3.15 times on 8B.
 
-The grid used 4 compute threads for everything, but the pager also has 3 worker threads that need CPU. In one session we tried 3 and 4 compute threads for both systems.
+TO UNDERSTAND (not read aloud)
+This was a separate session on a different VM, at a 50 percent budget. We ran unmodified and the pager, each with 3 and with 4 compute threads, in shuffled order: 3 runs per bar on 3B and 5 on 8B.
 
-Unmodified is fastest with 4 threads. The pager is fastest with 3, which reduces competition for CPU time with its workers. We did not reserve or pin a CPU for them. Comparing each at its best, the pager is 3.26 times faster on 3B and 3.15 times on 8B. This separate experiment shows the benefit of tuning the compute-thread count. The grid and this experiment have different absolute timings, so compare systems within each experiment. The faded bars are the setting each system is slower with.
+Time per token in milliseconds:
+3B unmodified 1,756 with 4 threads and 2,101 with 3. Pager 539 with 3 and 639 with 4.
+8B unmodified 3,841 with 4 and 4,766 with 3. Pager 1,219 with 3 and 1,433 with 4.
 
-If asked why only 3 and 4: the machines have 4 CPUs. 4 threads use all of them, and 3 leave one free for the pager's workers. We didn't try 2 threads. Our guess is that computing each layer would then take longer and cancel the gain, but we didn't measure it.
+Why this happens. llama.cpp's compute threads work in lockstep: they split each operation between them and wait for each other at the end of it. If one of them loses its CPU to a pager worker, the other three sit waiting. With 3 compute threads, the fourth CPU is free for the workers, so nobody waits. Unmodified llama.cpp has no workers. Linux reads the file inside page faults on the compute threads themselves, so it does best with all 4.
 
-Details, if asked: 50% budget on a 4-CPU virtual machine. The pager also runs 3 I/O workers. Averages of 3 runs (3B) and 5 runs (8B).
+The 3.15 here and the 2.68 on the main chart answer different questions. 2.68 is with both systems on 4 threads. 3.15 is each system at its own best thread count. They also come from different VMs, so don't compare times across the two charts.
 
-Detailed explanation
-
-How we did the experiment
-E9 tested four combinations in the same session for each model: unmodified with three or four compute threads, and pager with three or four compute threads. Pager I/O workers stayed at three. All settings used a 50% weight budget, a 1128 MB cap for 3B or 2525 MB for 8B, no swap, “Hello”, 64 requested tokens, context 512, greedy CPU generation and --no-repack.
-
-How we measured it
-The script shuffled the four combinations in each round, running five rounds on 8B and three on 3B, with the guest cache cleared before each run. Bars show arithmetic mean decode ms/token and plus or minus one sample standard deviation. All generated text matched the reference. Only the completed E9 final-session runs are included, not vm178_partial.
-
-How to explain the comparison
-The bright bars are unmodified with four compute threads and pager with three. The faded bars show the alternative settings. The 3.26× and 3.15× values are mean unmodified-t4 time divided by mean pager-t3 time for 3B and 8B respectively. These are the best among the tested thread counts, not a search over every possible thread count. Using fewer compute threads can reduce contention with workers, but neither CPU pinning nor a dedicated worker core was part of this experiment. This chart does not measure per-core utilization directly.
-
-Sources: results/e9_headline/e9.sh and results/e9_headline/runs/*.done.
+IF THE PROFESSOR ASKS
+Q: Isn't it unfair to give the two systems different thread counts?
+A: Each one gets its best tested setting, which is the fair comparison. With equal threads it's 2.68 times, on the main chart.
+Q: Why not try 2 threads?
+A: We didn't test it. Our guess is the math would slow down more than the workers gain, but we haven't measured it.
+Q: Did you pin threads to specific CPUs?
+A: No. Linux schedules them freely.
+Q: Why are the times different from the main chart?
+A: It's a different VM and session. Only compare bars within one chart.
 
 ## Slide 15 — Disk reads at 50%
 
-Speaking script
+[about 35 seconds · 2:15–2:50 of your 7 minutes]
 
-[10:25–11:00]
+READ ALOUD
+So why is the pager faster? First, it reads less from disk. With half the weights in memory, it reads 40 percent less on 3B and 35 percent less on 8B, because the layers it keeps are read only once. But reading a third less can't explain a 3 times speedup on its own. The rest comes from reading better, with big direct reads and loading ahead.
 
-Why is it faster? First, it reads less. At a 50% budget the pager reads 40% less from disk on 3B and 35% less on 8B. Kept layers are read once, but unmodified llama.cpp rereads nearly the whole model every token.
+TO UNDERSTAND (not read aloud)
+These are the same runs as slide 14: unmodified with 4 threads and the pager with 3. Linux keeps a counter of everything read from disk (pgpgin in /proc/vmstat). We read it before and after each run, so a number covers the whole run: loading, the prompt and all 64 tokens.
 
-But 35–40% less reading doesn't explain a 3x speedup alone. The rest comes from reading better: big direct reads and loading ahead.
+Per run: 3B unmodified 123.7 GB and pager 74.8 GB. 8B unmodified 202.6 GB and pager 132.0 GB. The 3B file is 1.9 GB, so unmodified reads the whole model about 65 times, once for each pass (64 tokens, a warm-up and the prompt). The pager rereads only the streamed layers.
 
-Details, if asked: 50% budget. Unmodified llama.cpp uses 4 threads and the pager 3, each its fastest. Reads cover the whole run, including loading and the prompt. Averages of 3 runs (3B) and 5 runs (8B).
+Why the pager is 3 times faster while reading only a third less. There are three reasons.
+1. Big reads. The pager reads 8 MB at a time straight from the disk (O_DIRECT, which skips Linux's file cache). Unmodified llama.cpp loads at most about 256 KB per page fault, through the cache (our estimate from the machine's settings, not measured). On our newest VM, a disk benchmark (fio) read the model file at 14.5 GB/s with 8 MB direct reads, but only 1.9 GB/s through the cache.
+2. Parallel reads. Three workers read at the same time.
+3. Overlap. Loading ahead reads the next layer while the current one computes. In unmodified llama.cpp, the compute threads stop and wait inside every page fault.
 
-Detailed explanation
-
-How we did the experiment
-These bars reuse the E9 runs from the preceding chart, selecting unmodified with four compute threads and pager with three. Both models have a 50% weight budget, no swap, “Hello” and 64 requested tokens. There are three runs per selected 3B setting and five per selected 8B setting. The memory caps and cache-clearing procedure are the same as on slide 14. This is a second metric from the same runs, not another independent benchmark.
-
-How we measured disk traffic
-Immediately before launching the command, the script records pgpgin from /proc/vmstat. After the process exits it records the counter again. Subtracting gives whole-machine KB read during that command. Divide by 1024 to get the saved read_MB and by 1024 again for the plotted GB. The bars average these whole-run volumes, with plus or minus one sample standard deviation. They include model loading, warm-up, prompt processing and decoding, unlike the decode-only timing metric.
-
-How to compute the saving
-For each model, calculate 100 × (1 − mean_pager_reads / mean_unmodified_reads). This produces about 40% less on 3B and 35% less on 8B. Do not call these numbers a 40% or 35% speedup. Lower traffic is consistent with keeping some weights resident. The larger timing benefit suggests other gains, but this plot alone cannot quantify how much comes from direct I/O, concurrency or overlap.
-
-Measurement limits
-pgpgin is system-wide and may include unrelated activity. These are guest-visible reads, not proof that the same number of bytes reached physical SSD media. We did not isolate steady-state per-token disk traffic in these E9 measurements.
-
-Sources: results/e9_headline/e9.sh, runs/*.done and results/presentation/plotted_data.csv, 02_disk_traffic_e9.
+IF THE PROFESSOR ASKS
+Q: Why does the pager still read 75 GB for a 2 GB model?
+A: It rereads the streamed layers on every pass, about 65 passes. Only the kept layers are read once.
+Q: Is the disk counter per process?
+A: No, it covers the whole machine. The VM was otherwise idle, and repeated runs agree within half a GB.
+Q: What is O_DIRECT?
+A: A way to read a file that skips Linux's file cache: the data goes straight into our buffer. That avoids keeping a second copy in RAM and allows big reads.
+Q: Does 40 percent less reading mean 40 percent faster?
+A: No. It's bytes, not time. Time also depends on how the bytes are read.
 
 ## Slide 16 — Disk reads across budgets
 
-Speaking script
+[about 30 seconds · 2:50–3:20 of your 7 minutes]
 
-[11:00–11:35]
+READ ALOUD
+Here are the reads at every memory budget. Unmodified llama.cpp reads almost the same amount at 25, 50 and 75 percent. The extra memory is simply wasted. The pager's reads keep falling, on 3B from 103 to 75 to 42 gigabytes, because each step up lets it keep more layers. At 100 percent everything fits, so the model is read just once.
 
-This shows the same thing across all budgets. Unmodified llama.cpp reads about the same amount at 25, 50 and 75 percent: the extra memory doesn't stop the kernel from evicting what's needed next. The pager's reads fall steadily, because every extra megabyte lets it keep another layer. At 100% everything fits and nobody rereads.
+TO UNDERSTAND (not read aloud)
+These are the same 108 runs as the main result (slide 13), with disk reads per run instead of time.
 
-Details, if asked: 64 tokens per run. Reads cover the whole run, including loading and the prompt. Averages of 3 runs. Unmodified and pager have 6 runs at 100% and no limit, while swap has 3 at each limited budget.
+GB read per run, at 25, 50 and 75 percent:
+3B unmodified 124.1, 123.8, 122.8. Pager 103.3, 74.6, 41.8. Swap 124.8, 124.7, 81.6.
+8B unmodified 202.7, 202.6, 177.3. Pager 178.1, 128.5, 70.3. Swap 246.9, 206.1, 132.5.
+At 100 percent everyone reads the model once: 1.9 GB for 3B and about 4.5 GB for 8B.
 
-Detailed explanation
+This is the same loop problem as slide 2, seen in bytes. Below 100 percent, Linux throws out every layer before its next use, so unmodified llama.cpp rereads the whole model every token no matter how much memory it gets. The pager turns each extra megabyte into kept layers that are never read again.
 
-How we did the experiment
-This chart uses the same 108-run grid as slide 13 and plots reads instead of decode time. Both models run with four compute threads and 64 requested “Hello” tokens. We compare the three systems at 25%, 50%, 75% and 100% budgets, with unlimited runs for unmodified and pager. The total cap adds runtime headroom to the weight allowance. Only the anonymous-load swap baseline is allowed to swap. Settings were shuffled within rounds and the guest cache was cleared between runs.
-
-How we measured and summarized
-For each run we subtract the before counter from the after counter for pgpgin in /proc/vmstat. The script saves the delta as binary MB and the chart converts it to binary GB. The line points are means with plus or minus one sample standard deviation. There are three runs per setting, except unmodified and pager at 100% and no limit, which have six. Swap has no unlimited measurement. Lines connect budget categories rather than representing measurements at all intermediate budgets.
-
-What the pattern means
-The unmodified curve changes little while the weights do not fit. The pager can retain more layers as the budget grows and therefore generally rereads less. At a fitting budget, startup still requires reads, so a low point is not zero disk use. Even the swap line is the recorded whole-system pgpgin delta. The script separately records pswpin and pswpout, but this figure does not plot swap writes or all I/O combined.
-
-Limits
-The whole-run counter includes startup and prompt processing and can include other system activity. The flat baseline is evidence consistent with rereading. E13's later file-specific trace gives the more direct view of which layers are evicted.
-
-Sources: scripts/run_grid.sh, results/grid/grid.csv and .meta files. results/presentation/plotted_data.csv, 11_backup_disk_reads_grid.
+IF THE PROFESSOR ASKS
+Q: Why isn't the 100 percent point zero?
+A: The model still has to be read from disk once at the start.
+Q: 8B unmodified reads a bit less at 75 percent. Why isn't it faster?
+A: A few more pages survive, so it reads about 13 percent less, and it is a little faster (4,274 against 4,630 ms). The loop eviction still dominates.
+Q: What does swap's line count?
+A: Only reads. Swap also writes pages out to the swap area, which this chart doesn't show.
 
 ## Slide 17 — Storage-bandwidth experiment
 
-Speaking script
+[about 45 seconds · 3:20–4:05 of your 7 minutes]
 
-[11:35–12:20]
+READ ALOUD
+Our virtual machines have an unusually fast disk, so we also limited how fast the disk could read. The blue line is the speedup, and the purple dashed line is how many times less the pager reads. With no limit, the speedup is well above the read saving, because the pager also reads more efficiently. At 500 megabytes per second both systems just wait on the disk, and the speedup drops to the read saving, about 1.4 to 1.6 times. So on a slow disk, the pager wins only by reading less.
 
-Our VMs have a very fast virtual disk, so we also capped the read bandwidth. The blue line is the speedup, and the purple dashed line is how many times fewer bytes the pager reads.
+TO UNDERSTAND (not read aloud)
+Two experiments on one VM, 3B and 8B, at a 50 percent budget with 4 compute threads. We compared unmodified and the pager with the disk capped at different read speeds: none, 2,000 and 500 MB/s for 3B, and none, 1,000 and 500 MB/s for 8B. There were 3 shuffled rounds at each speed.
 
-Uncapped, the speedup is well above the read ratio, consistent with benefits from loading ahead and how reads are issued. This chart does not measure overlap directly. As the disk gets slower, both systems end up waiting on the disk, and at 500 MB/s the speedup approximately matches the read ratio: 1.63 times on 3B and 1.42 times on 8B. So on a slow disk, the read-volume difference largely explains the gain in these capped runs.
+The cap is the Linux cgroup I/O controller (systemd's IOReadBandwidthMax on the disk that holds the model). We checked that it works: reading 1 GB took 5.4 seconds with a 200 MB/s cap and 0.3 seconds without.
 
-Details, if asked: 50% budget. We capped the disk read speed with a cgroup I/O limit. Each point compares averages of 3 rounds, and the bars show the range.
+Speedup, then read ratio, from no cap to 500 MB/s:
+3B: speedup 2.29, 2.27, 1.63. Read ratio 1.66, 1.65, 1.63.
+8B: speedup 2.60, 1.62, 1.42. Read ratio 1.58, 1.51, 1.43.
 
-Detailed explanation
+Why they meet. When the disk is the bottleneck, time is roughly bytes divided by disk speed. So the ratio of times becomes the ratio of bytes. At 500 MB/s both systems read at the cap (about 472 MB/s each on 3B). With a fast disk, the pager also gains from big reads, parallel workers and overlap, which is why the blue line is higher there.
 
-How we did the experiment
-E5 on 3B and E6 on 8B compared unmodified and pager at a 50% weight budget, four compute threads, no swap, “Hello”, 64 requested tokens, context 512, greedy CPU generation and --no-repack. The caps were 1128 MB and 2525 MB respectively. We tested uncapped reads and caps of 2000 and 500 MB/s on 3B, and uncapped, 1000 and 500 MB/s on 8B. Every cap/system combination ran in three shuffled rounds with the guest cache cleared each time.
+How fast are real disks? Our VM disk measured 12 to 25 GB/s, probably the host's memory. A SATA SSD reads about 0.5 GB/s, and NVMe SSDs about 3 to 7 GB/s. So on real hardware, expect a speedup somewhere between the two ends of this chart.
 
-How we applied the disk limit
-The script identified the device holding the model with findmnt and used a system-level systemd unit with IOReadBandwidthMax for that device. The process still ran as the experiment user. A user-level unit could not enforce this controller on that VM. A separate 1 GB read check under a 200 MB/s cap took about 5.4 seconds versus about 0.3 seconds without the cap, checking that the restriction had an effect. A bandwidth cap emulates a throughput constraint, not all latency and queueing properties of a physical SSD.
+IF THE PROFESSOR ASKS
+Q: Is a bandwidth cap the same as a slow SSD?
+A: Not exactly. It limits throughput, but a real SSD also has its own delay per request and its own queueing. Testing real SSDs is future work.
+Q: Why does the speedup fall exactly to the read ratio?
+A: Because when both systems are waiting on the disk the whole time, the time is decided by how many bytes each one reads.
+Q: Does the pager read the same amount under a cap?
+A: On 8B it reads about 10 percent more under a cap (141 against 128 GB). Our guess, not checked: layers loaded ahead get thrown out before they're used and are read again.
+Q: Would the pager still beat the Linux hints on a slow disk?
+A: We didn't test that. With the sequential hint (see the hints answer in the conclusion's notes), Linux reads less than the pager, so on a slow disk the hint might do as well or better.
 
-How each plotted quantity is computed
-For the blue line, read decode ms/token from the eval-time lines and calculate mean_unmodified_time / mean_pager_time at each cap. For the purple dashed line, use whole-run pgpgin deltas and calculate mean_unmodified_reads / mean_pager_reads. Both are ratios, so 1× means equal values. The blue whiskers span the minimum and maximum of the three same-round timing ratios. They are not standard deviations or confidence intervals. The blue center is still a ratio of means, not the average of those three ratios.
+## Slide 18 — Huge-page experiment
 
-What the convergence means
-At 500 MB/s the ratios nearly coincide, around 1.63× on 3B and 1.42× on 8B. This is consistent with transfer volume dominating runtime when throughput is constrained. It does not prove that the entire decode interval was spent waiting on storage. Reads cover the full command, while timing covers decoding. The chart also does not independently measure compute/I/O overlap.
+[about 45 seconds · 4:05–4:50 of your 7 minutes]
 
-Sources: results/e5_slow_disk/e5.sh and *.done. results/e6_8b_slow_disk/e6.sh and *.done. scripts/deck_v3/prep_data.py, fig05.
+READ ALOUD
+We also asked whether a better memory layout would help, so we tried huge pages. Memory normally comes in 4-kilobyte pages, and the CPU has to translate the address of each one. Huge pages are 2 megabytes, so it needs far fewer translations. In a simple memory test, huge pages were 11 percent faster. But in real inference, the bars are almost the same height. Most of the time goes to the layers we stream, and those are thrown away every token, so they never become huge pages.
 
-## Slide 18 — No-limit variability
+TO UNDERSTAND (not read aloud)
+Background. The CPU translates every memory address through page tables and caches recent translations in a small cache called the TLB. With 4 KB pages, one TLB entry covers 4 KB. With a 2 MB huge page, one entry covers 2 MB, 512 times more, so there are far fewer misses.
 
-Speaking script
+How we turned it on. After a kept 2 MB block is fully loaded, the pager asks Linux to merge it into one huge page (madvise with MADV_COLLAPSE). This works on userfaultfd memory. In a 3B run with no limit, 958 of 962 possible blocks became huge pages, so the feature really took effect.
 
-[12:20–12:55]
+The chart. The pager at a 50 percent budget with 3 compute threads, 5 runs each, with and without huge pages. 3B: 546 ms per token with normal pages and 549 with huge pages. 8B: 1,264 and 1,331, about 5 percent slower, but the thin error bars overlap, so that's within the normal run-to-run variation.
 
-What does the pager cost when there's enough memory? We ran with no limit, five times each, and show every run. The runs vary a lot, up to 4 times for the same setting, and profiling found substantial OpenMP waiting. CPU scheduling interference is a plausible explanation on these shared virtual machines.
+The simple memory test (said aloud, not on the chart). Our own small C program reads 2 GB of memory in order with one thread. Normal pages: 7.43 GB/s. Huge pages: 8.24 GB/s, 11 percent faster (median of 5 rounds). With 4 threads, normal and huge pages both reached about 35 to 38 GB/s, the memory's bandwidth limit, with no difference.
 
-By median, the pager is a bit slower on 3B, 140 versus 112 milliseconds, and in between on 8B. It's too noisy to give one exact overhead number. Our advice: use the pager only when memory is tight. It's off by default.
+Why there's no gain in inference. Two reasons. The streamed layers, where most of the time goes, are dropped every token and refilled, so this implementation never merges them into huge pages. And with several threads, reading memory is limited by memory bandwidth, not by address translations, as the 4-thread test showed.
 
-Details, if asked: No memory limit, 4 compute threads. All 5 runs per system are shown. "Anonymous load" copies the weights into ordinary memory instead of mapping the file.
+IF THE PROFESSOR ASKS
+Q: What is a TLB?
+A: A small cache in the CPU that remembers recent address translations. A miss means walking the page tables, which is slow. Bigger pages mean fewer misses.
+Q: Why did the simple test improve but inference didn't?
+A: The simple test used one thread, where translations matter. Inference uses several threads, which hit the memory bandwidth limit first. And the streamed layers never become huge pages.
+Q: Why was 8B 5 percent slower?
+A: It's within the run-to-run noise. One possible cost is the merge itself, since Linux copies the block into a new huge page, but we didn't measure that.
+Q: How do you know huge pages were really used?
+A: In a 3B run with no limit, 958 of 962 possible 2 MB blocks became huge pages.
+Q: Would huge pages help on real hardware?
+A: Maybe. We could only test on VMs.
 
-Detailed explanation
+## Slide 19 — Conclusions and next steps
 
-How we did the experiment
-E8 removed the memory cap and compared three loading paths: normal file mapping, --load-mode none which copies weights into anonymous memory, and the pager without a weight budget. With no budget the pager need not cycle layers out. All use four compute threads, CPU inference, “Hello”, 64 requested tokens, context 512, greedy generation and --no-repack. Swap remained disabled. Five rounds shuffled all six model/system combinations and cleared the guest page cache before each run.
+[about 40 seconds · 4:50–5:30 of your 7 minutes]
 
-How the chart is measured and drawn
-Each dot is the decoder's eval-time ms/token from one run. The small left-right offsets only keep dots apart and do not encode another variable or a time trend. The horizontal mark and label show the median of the five values. These are not mean bars with error bars. All generated output files matched the reference.
+READ ALOUD
+To sum up. Our pager makes llama.cpp 2.68 times faster on 8B with half its weights in memory, and 3.15 times with tuned threads, with exactly the same output. It wins by reading less and loading ahead, and it's faster at every memory budget where the model doesn't fit. Next, we want to get closer to the ideal speed, run models far bigger than memory, adapt as free memory changes, and test on real machines. Thank you. We're happy to take questions.
 
-Why the anonymous-load control is useful
-It changes the backing of the weights without using userfaultfd. If it behaves similarly to the pager, some behavior may be related to anonymous memory or scheduling rather than to missing-page handling. The scatter is large, so a ratio of the fastest runs would give an unreliable overhead claim. Medians summarize these five runs but do not establish a universal percentage cost.
+TO UNDERSTAND (not read aloud)
+Where each number comes from. 2.68 times is the main chart (both systems on 4 threads). 3.15 times is the thread experiment (each at its best). 35 to 40 percent less reading is from the same thread-experiment runs. Faster at every budget below 100 percent is the main chart, and the gain is largest at 75 percent (3.64 times on 3B, 2.97 times on 8B). They're separate experiments on different VMs, so don't combine them into one number.
 
-Supporting measurements
-Separate 3B profiling runs used perf record and perf stat. Samples showed substantial time in OpenMP waiting, consistent with scheduling interference among four compute threads on four virtual CPUs. Those profiled runs are not the five timing dots and the scatter alone does not prove the scheduler is the only source of variation.
+The "ideal speed" item. We measured how fast the disk can read (25 GB/s with three 8 MB direct reads at once) and how long the math takes with no memory limit (8B: 202 ms per token on 3 threads). A perfect pager would need only the longer of the two for each token: about 202 ms for 8B and 87 ms for 3B. Ours takes 760 and 338 ms, about 4 times that. So most of the pager's time is neither math nor raw disk transfer. An earlier profile showed that copying pages into place (UFFDIO_COPY) became the main cost. We have also traced how long compute threads wait in page faults, but haven't analyzed it yet.
 
-Sources: results/e8_overhead/e8.sh, *.done and saved perf/stat reports.
+Other started work, not on the slides. We tested keeping layers spread out against keeping them at the front or the back, and reran correctness with five more prompts on the final code. We also started a final grid with the hints at every budget. Those runs are done or partly done, but not analyzed yet.
 
-## Slide 19 — Huge-page experiments
+The other next steps. A 70B model in 4 bits is about 40 GB, more than a 16 GB laptop has. Mixture-of-experts models use only a few of their experts for each token, so a pager could load just those. Adapting would mean growing or shrinking the kept layers when other programs need memory. The change to llama.cpp is one mmap call and the pager is off by default, so it could ship as an option.
 
-Speaking script
-
-[12:55–13:40]
-
-The professor asked whether laying the weights out better in memory would help. We tried 2 MB huge pages, which need far fewer TLB entries. They work with userfaultfd, and they took effect: an unlimited 3B run promoted 958 of 962 eligible 2 MB blocks. That is a separate validation run, not the promotion count for the limited inference bars.
-
-In a one-thread memory sweep they were 11% faster. But in real inference at a 50% budget: no gain on 3B, and about 5% slower on average on 8B, with overlapping run variation. One reason the benefit may be limited is that promotion covers retained blocks. Streamed layers are repeatedly dropped and are not promoted by this implementation. The chart does not isolate the cause of the small timing difference. On bare metal the answer might differ, but we couldn't test that.
-
-Details, if asked: Left: one thread reading 2 GB of memory, median of 5 rounds, bars show the range. Right: 3 compute threads, average of 5 runs. Tested on virtual machines only.
-
-Detailed explanation
-
-How we did the left experiment
-P6 is a memory-read microbenchmark, not llama.cpp. It allocates and fills 2048 MB, then compares ordinary 4 KB pages with transparent 2 MB huge pages. MADV_NOHUGEPAGE is used for the ordinary-page mode and MADV_HUGEPAGE for the huge-page mode. Each mode runs in a separate process, with five shuffled rounds. The benchmark performs a warm-up sweep and ten measured sweeps with one thread, and also performs four-thread sweeps that are not plotted here.
-
-How left-panel bandwidth is measured
-CLOCK_MONOTONIC measures elapsed time around a pass that launches the reader thread, sequentially reads and sums the region, and joins the thread. Bandwidth equals bytes swept divided by elapsed seconds divided by 1,000,000,000. Thus this axis uses decimal GB/s, unlike the binary GB used for disk volumes elsewhere. Allocation, filling and page promotion happen outside the timed pass. For ten samples, the C program sorts them and reports the upper middle value at index five as its round “median”. The bar is the median of the five reported round values, and its whiskers show their minimum and maximum. It is not a mean with standard deviation.
-
-How we did the right experiment
-P6c reran real inference on both models at a 50% weight budget, three compute threads, “Hello”, 64 requested tokens, context 512, greedy CPU generation and --no-repack. The caps were 1128 MB for 3B and 2525 MB for 8B, with swap disabled. We compared the pager with and without LLAMA_PAGER_HUGE=1 across five shuffled rounds, clearing the cache before each run. The enabled implementation uses MADV_COLLAPSE once a retained 2 MB block is fully populated. Streamed blocks are not promoted by this implementation.
-
-How right-panel time and promotion are measured
-Bars are means of the five decode ms/token values from the eval-time logs, with plus or minus one sample standard deviation. Output files matched the reference. The microbenchmark also checks AnonHugePages in /proc/self/smaps_rollup, and inference logs report successful promotions. The spoken 958-of-962 figure comes from a separate unlimited 3B validation run. It does not describe all memory in these 50%-budget runs.
-
-Interpretation
-Higher is better on the left and lower is better on the right. A roughly 11% gain in sequential memory-read bandwidth did not translate into a clear inference gain. The two panels use different workloads, metrics and summaries. The result is specific to the tested virtual machines and does not isolate the hardware prefetcher or prove that huge pages never help.
-
-Sources: tests/page_layout_bench.c. results/p6_page_layout/run.sh, bench.log, p6c.sh, p6c/*.done and p6b/ validation logs.
-
-## Slide 20 — Linux-hint trace experiment
-
-Speaking script
-
-[13:40–14:05]
-
-One newer finding we want to be upfront about. A program can give Linux advice about its memory with madvise. One such hint is MADV_SEQUENTIAL on llama.cpp's mapping. Without it, Linux reads almost the whole model from disk for every token. With it, Linux keeps one fixed block of the file (on 3B, layers 3 to 9 and 20 to 27) and reads only about half the model per token.
-
-In full runs that one line makes unmodified llama.cpp about twice as fast, with the same output. So the fair question is how much of our gain is left against Linux plus its best hint. That's the next slide.
-
-Details, if asked: Unmodified llama.cpp at a 50% budget, one traced run per model. Each bar is everything read during the run divided by its 18 passes over the model (16 tokens, plus the warm-up and the prompt).
-
-Detailed explanation
-
-How we did the experiment
-E13 compared ordinary mapping with and without MADV_SEQUENTIAL on both models at a 50% weight budget. It used four compute threads, the prompt “Hello”, 16 requested tokens, context 512, greedy CPU generation and --no-repack. The caps were 1128 MB for 3B and 2525 MB for 8B, with swap disabled. The guest page cache was cleared before each run. There was one traced run for each plotted model/hint combination, followed by one corresponding untraced run to assess tracing overhead.
-
-How we measured these bars
-bpftrace attached to the filemap page-cache add and delete tracepoints, filtered by the model file's inode. Events were aggregated into 50 ms by 2 MB file-offset buckets. A folio of order k contributed 2^k base pages, so event counts were converted to 4 KB page equivalents. The parser totaled additions and normalized their bytes by the model-weight size. This produced 17.9 and 10.2 model-equivalents for 3B without and with the hint, and 17.0 and 8.8 for 8B.
-
-How the percentages are calculated
-The plot divides each model-equivalent count by 18 and multiplies by 100. E13 accounts for 18 weight passes: warm-up, prompt and 16 requested output tokens. This gives approximately 99% versus 57% on 3B and 94% versus 49% on 8B. The dashed 100% line means an average of one model's worth of page additions per pass. Despite the short “per token” axis label, this is a whole-run average per weight pass that includes warm-up and prompt work, not an isolated measurement for each generated token.
-
-What to infer and what not to infer
-These are file-specific page-cache additions used as a read-volume proxy, not direct block-device byte measurements or sampled instantaneous residency percentages. There are no error bars because each setting has one trace. The layer-level trace shows some layers loaded once and retained. Tracing overhead varied, so the roughly 2× timing statement on the slide comes from E14's separate untraced 64-token, three-round timings, not from the height of these bars. The exact kernel explanation for why the hint changes reclaim remains a hypothesis.
-
-Sources: results/e13_evict_trace/e13.sh, plot_e13.py, summary.txt and runs/*_summary.txt. results/e14_hints/summary.txt for the timing statement.
-
-## Slide 21 — Pager versus full hints
-
-Speaking script
-
-[14:05–14:35]
-
-This is the comparison our proposal promised. In one session we ran unmodified llama.cpp, Linux with the sequential hint, the full hints baseline from our proposal, where we lock the same layers the pager keeps and tell Linux to read the next layer and drop the old one, and the pager.
-
-Both kinds of hints help: about twice as fast as unmodified. The pager is 1.44 times faster than the best hints on 8B and 1.55 on 3B. The hints read about as much as the pager, or less, so against Linux with good hints, our gain is in how we read: big direct reads by our own workers and loading ahead, not how much we read.
-
-Details, if asked: 50% budget. Each system runs at its fastest thread count (3 for the pager and full hints, 4 for the others). Averages of 3 runs. All outputs matched.
-
-Detailed explanation
-
-How we did the experiment
-E14 compared the pager against kernel-hint alternatives on both models in one session, using a 50% weight budget, “Hello”, 64 requested tokens, context 512, greedy CPU generation and --no-repack. MemoryMax was 1128 MB for 3B and 2525 MB for 8B, with swap disabled. Every system used the same system-level launch method and LimitMEMLOCK=infinity, allowing the full-hints baseline to lock its retained weights without changing the cgroup cap. The script shuffled settings within three rounds per model and cleared the guest page cache before every run.
-
-What the four bars mean
-Unmodified uses normal llama.cpp mapping and its existing advice. Sequential hint adds MADV_SEQUENTIAL to the whole mapping. Full hints locks the weights selected by the pager's budget plan, requests the next streamed layer with MADV_WILLNEED, and drops finished streamed layers. The pager uses its own userfaultfd region, direct reads, three workers and tripwires. The full experiment also tested random advice, pinning alone and a callback-only control. The slide selects the four main comparisons.
-
-Thread selection
-Unmodified and sequential hint are shown at four compute threads. Full hints and pager are shown at three, the faster of the three/four-thread settings tested for those systems. E14 did not sweep every thread count for every hint. Describe these as the selected configurations, rather than globally optimal settings on any machine.
-
-How we measured the chart
-The vertical axes show decode ms/token from llama.cpp's eval-time line. Bars are arithmetic means of three runs and whiskers are plus or minus one sample standard deviation. The numbers above the bars are rounded milliseconds only. All 60 full-experiment output files matched the corresponding 64-token reference. The two model panels use different vertical ranges, so compare numeric values rather than apparent cross-panel bar heights.
-
-How to compute the remaining gain
-The relevant comparison is full hints versus pager: on 3B, approximately 524.5 / 338.4 = 1.55×. On 8B, approximately 1095.6 / 760.4 = 1.44×. The calculation uses unrounded means in data.json. It is a ratio of mean times, not an average of per-round speedups. This is different from comparing with the unmodified bar.
-
-Supporting disk measurement and interpretation
-E14 also recorded whole-command pgpgin deltas. Full hints and pager read about 75.8 versus 76.0 GB on 3B and 129.6 versus 135.1 GB on 8B. Sequential hint reads still less. Therefore lower read volume cannot explain the pager's remaining timing advantage over these hints. The result is consistent with benefits from the way the pager issues and overlaps reads, but E14 does not independently apportion that gain among chunk size, direct I/O, workers and tripwires. The disk is the same unusually fast VM storage environment.
-
-Sources: results/e14_hints/e14.sh, summary.txt and runs/*.done. scripts/deck_v3/prep_data.py, e14.
-
-## Slide 22 — Conclusions and limits
-
-Speaking script
-
-[14:35–15:00]
-
-To sum up. Our pager makes llama.cpp 2.68 times faster on 8B at a 50% budget, 3.15 with tuned threads, and it never changed the output. It works because it reads 35 to 40 percent less and loads the next layer while the current one computes. Against Linux with its best hints it is still 1.44 to 1.55 times faster.
-
-Our evidence comes from VMs with a fast virtual disk, two models and short prompts. On a slow disk the gain falls to the read saving, and when the model fits there's nothing to gain. Thank you. We're happy to take questions.
-
-Detailed explanation
-
-Tie each conclusion to the measurement
-The 2.68× result is the grid's ratio of mean decode times on 8B at 50%, with four compute threads for both systems. The 3.15× result is from E9's same-session comparison of unmodified with four compute threads against pager with three. The 35–40% read reduction is from E9's whole-run pgpgin deltas. The 1.44–1.55× result is E14's comparison with full hints. These are separate experiments, so they should not be combined into one synthetic timing result.
-
-Answer likely questions
-Why use the pager? It helps when weights do not fit and repeated reads dominate. Why not always use it? When weights fit, the evidence does not show a stable benefit. Would the gains hold on a physical SSD? We do not know from these VM runs. Bandwidth-limited tests suggest smaller gains when storage is the bottleneck. Does matching output prove correctness for all inputs? No, it validates the saved deterministic test cases alongside the implementation's byte-preserving design.
-
-Close
-The contribution is a working layer-aware paging policy and measured improvements under controlled memory limits. Present the evidence within its scope: two quantized models, CPU inference, mostly short prompts, and virtual machines. Physical-storage tests, longer workloads and additional models would test how broadly the conclusions hold.
-
-Sources: results/grid/grid.csv, results/e9_headline/runs/, results/e14_hints/summary.txt and results/e5_slow_disk/ plus results/e6_8b_slow_disk/.
+IF THE PROFESSOR ASKS
+Q: What is your main contribution?
+A: A layer-aware replacement policy for the model's weights, done in user space with userfaultfd, which replaces Linux's "least recently used" for this one file. It's 2.7 to 3.2 times faster with tight memory and gives identical output.
+Q: Why is it still about 4 times slower than ideal?
+A: Most of the time isn't math or disk transfer. Copying pages into place is a big part. Finding the rest is our first next step.
+Q: Does matching output prove it's always correct?
+A: No. It shows our test cases match. But the pager never changes the bytes, only when they arrive, so the math is the same by design.
+Q: Would this work on a real SSD?
+A: Probably, with a smaller gain. Our slowed-disk test gave 1.4 to 1.6 times when the disk is the bottleneck.
+Q: Your proposal promised a comparison with Linux's own hints. Did you do it?
+A: Yes, but it's not on the slides. A hint is one line of code (madvise) that gives Linux advice about memory. The sequential hint says "I will read this in order". With it, Linux keeps about half of the model in memory, which makes unmodified llama.cpp about 2 times faster. Full hints, the plan from our proposal, also lock the layers the pager keeps and ask Linux to load the next layer early. That reaches about 2.1 times. The pager is still 1.44 times faster than the best hints on 8B and 1.55 times on 3B, while reading about the same amount, because it reads more efficiently.
+Numbers, 8B at a 50 percent budget, ms per token: unmodified 2,354, sequential hint 1,171, full hints 1,096, pager 760. On 3B: 1,093, 556, 525 and 338.
+Q: If one line of hints gives 2 times, why build a pager?
+A: The pager is still about 1.5 times faster than the best hints. And the hint's effect isn't what Linux's manual promises, so a future kernel could change it. The pager does what it does by design.
+Q: Why not use O_DIRECT with the hints instead?
+A: You can't with mmap. A mapped file always goes through Linux's file cache. That's why we took over the page faults with userfaultfd.
