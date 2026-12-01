@@ -88,21 +88,3 @@ Every machine was an NCSU VCL virtual machine (KVM) with 4 virtual CPUs, 7.8 GB 
 | 5 | Linux 6.8.0-54 | `thread_counts/`, `correctness_more_prompts/` |
 | 6 | Intel Xeon (Icelake, with AVX-512), Linux 6.8.0-149 | `page_cache_trace/`, `kernel_hints/`, `page_fault_wait/`, `lower_bound/`, `correctness_final_code/`, `pin_placement/` |
 | 7 | Intel Xeon (Icelake, with AVX-512), Linux 6.8.0-149 | `final_grid/`, `double_read_fix/` |
-
-## Old names
-
-Logs and summaries written during the project use our internal names. This table maps them to the folders above. VCL-1 to VCL-7 are machines 1 to 7. Labels such as D-78 point to entries in our design log, which is not part of this repository.
-
-| Old name | Folder | Old name | Folder |
-|---|---|---|---|
-| E19 | `final_grid/` | E10 | `correctness_more_prompts/` |
-| E20 | `double_read_fix/` | E3 | `correctness_long_prompts/` |
-| E2 | `ideas_one_at_a_time/` | grid | `first_grid/` |
-| E17 | `correctness_final_code/` | E9 | `thread_counts/` |
-| E15 | `page_fault_wait/` | A1 | `read_size/` |
-| E14 | `kernel_hints/` | A3 | `worker_count/` |
-| E16 | `lower_bound/` | E18 | `pin_placement/` |
-| E5, E6 | `slow_disk_3b/`, `slow_disk_8b/` | E8 | `no_limit/` |
-| P6 | `huge_pages/` | baseline | `first_measurement/` |
-| E13 | `page_cache_trace/` | milestone 3 | `layer_map_3b/` |
-| step 3 | `first_pager_profile/` | fio_vcl2 | `disk_speed/` |
