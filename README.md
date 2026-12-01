@@ -6,11 +6,9 @@ CSC 501 Operating Systems, NC State University, Fall 2026
 
 ## Overview
 
-[llama.cpp](https://github.com/ggml-org/llama.cpp) can run a language model that is bigger than the memory it has, but it gets very slow. The Linux kernel keeps evicting the parts of the model that are about to be used again.
+[llama.cpp](https://github.com/ggml-org/llama.cpp) can run a language model that is bigger than its memory, but it gets very slow. The Linux kernel keeps evicting the layers that are about to be used again. We built a pager that takes over this job from user space with Linux `userfaultfd`. It keeps a fixed set of layers in memory and streams the rest from disk just before they are needed. llama.cpp's compute code is not changed.
 
-We built a pager that takes over this job from user space. It uses Linux `userfaultfd` to decide which layers of the model stay in memory and which are streamed in from disk just before they are needed. llama.cpp's compute code is not changed.
-
-With memory for half of the model, the pager makes llama.cpp **3.19x faster on Llama 3.1 8B** and **3.27x faster on Llama 3.2 3B**. The text it generates is the same as unmodified llama.cpp, byte for byte, in every run we made.
+With memory for half of the model, the pager makes llama.cpp **3.19x faster on Llama 3.1 8B** and **3.27x faster on Llama 3.2 3B**. The generated text is identical to unmodified llama.cpp in every run we made.
 
 ## Contents
 
@@ -21,22 +19,15 @@ With memory for half of the model, the pager makes llama.cpp **3.19x faster on L
 5. [System](#system)
 6. [Build](#build)
 7. [Run](#run)
-8. [Figures and tables](#figures-and-tables)
-9. [Limitations and future work](#limitations-and-future-work)
+8. [Reproducing the results](#reproducing-the-results)
+9. [Figures and tables](#figures-and-tables)
+10. [Limitations and future work](#limitations-and-future-work)
 
 ## How it works
 
-### The problem
+llama.cpp reads every layer of the model in order, once per token. When memory is short, the kernel evicts the pages that were used longest ago. In this loop those are the pages needed next, so unmodified llama.cpp reads every layer from disk on every token.
 
-By default, llama.cpp opens the model file with `mmap()`. The kernel loads each page from disk the first time it is read, and keeps it in the page cache.
-
-To generate one token, llama.cpp reads every layer of the model in order, from first to last. When memory is short, the kernel evicts the pages that were used longest ago. In a loop like this, those are the pages that are needed next.
-
-We traced the page cache with a memory limit of half the model. Every layer was evicted before it was used again, so llama.cpp read every layer from disk on every token. Half of the model could have stayed in memory the whole time.
-
-Our pager knows the order in which layers are used. It keeps a fixed set of layers in memory for the whole run and streams the rest in just before they are needed.
-
-### The design
+The pager replaces llama.cpp's `mmap()` of the model file with an empty region of anonymous memory registered with `userfaultfd`. When a compute thread touches a missing page, the kernel pauses the thread. One of three pager threads reads that part of the file and installs it with `UFFDIO_COPY`, which wakes the thread.
 
 ```mermaid
 flowchart LR
@@ -49,88 +40,46 @@ flowchart LR
     W -- "8 MB reads with O_DIRECT" --> F[("GGUF model file<br/>on disk")]
 ```
 
-When the pager is on, llama.cpp calls our `llama_pager_create()` instead of `mmap()`. The pager reserves an empty region of anonymous memory as large as the model file and registers it with `userfaultfd`. llama.cpp points its tensors into this region as it normally would. Nothing is read from disk yet.
-
-When a compute thread reads a page that isn't loaded, the kernel pauses the thread and sends an event to the pager. A pager worker reads that part of the file and installs it with `UFFDIO_COPY`, which also wakes the thread up. To evict a layer, the pager calls `madvise(MADV_DONTNEED)` on it. If the layer is read again later, it just faults again.
-
-### Finding the layers
-
-At start-up the pager reads the header of the GGUF model file and groups the tensors by layer, using their names (`blk.0.*`, `blk.1.*` and so on). Layers are not always stored in order. In the 3B model, part of layer 20 sits between layers 3 and 9. So the pager stores each layer as a list of pieces of the file.
-
-### Splitting the memory budget
-
-The user gives the pager a memory budget for the weights. The pager splits it into three parts.
+**The memory budget.** The pager splits its budget for the weights into three parts.
 
 | Part | What it holds |
 |---|---|
-| Shared tensors | Tensors that belong to no layer, such as the token embedding table. Every token uses them, so they always stay in memory. |
+| Shared tensors | Tensors outside the layers, such as the token embedding table. They always stay in memory. |
+| Pinned layers | As many whole layers as fit, spread evenly through the model. They are loaded once and never evicted. |
 | Streaming buffer | Two layers: the one being computed and the next one being loaded. |
-| Pinned layers | As many whole layers as fit in the rest of the budget. They are loaded once and never evicted. |
 
-Every other layer is streamed. It is read from disk once per token and evicted after use.
+Every other layer is streamed. It is read once per token and then evicted with `madvise(MADV_DONTNEED)`.
 
-The pinned layers are spread evenly through the model. For example, the 3B model at the 50% limit pins layers 1, 5, 8, 12, 15, 19, 22 and 26 out of 28. A pinned layer between two streamed ones gives the pager extra time to load the next streamed layer. In our tests, spreading them out was never slower than grouping them together.
+**Fast reads.** Each read is 8 MB, skips the page cache with `O_DIRECT`, and stops at the edge of a layer. Three worker threads read in parallel.
 
-### Reading from disk
+**Loading ahead with tripwires.** While compute works on one streamed layer, the workers load the next one. The pager leaves out the first page of every layer it loads ahead. Compute faults on that page as soon as it reaches the layer. This "tripwire" fault tells the pager to evict the previous layer and start loading the next one.
 
-Three worker threads serve the page faults. For each fault, a worker reads the 8 MB of the file around the missing page and installs all of it at once. A read stops at the edge of a layer piece, so it never brings in another layer's data.
-
-The workers read with `O_DIRECT`. This copies data from disk straight into the worker's buffer and skips the page cache. With normal reads, managing the page cache took more than half of the workers' time.
-
-If several compute threads fault on the same range at once, only one read is made and the others wait for it.
-
-### Loading ahead with tripwires
-
-If the pager only served faults, compute would stop and wait for every read. So while compute works on one streamed layer, the workers evict the previous streamed layer and load the next one.
-
-The hard part is knowing when compute reaches a layer that is already loaded, because then there is no fault to tell the pager. We solved this with a tripwire. When the pager loads a layer ahead of time, it leaves out the first page of each piece. In Llama models, the first tensor of a layer in the file is also the first one compute reads. So compute faults on that page as soon as it reaches the layer, and the pager knows it is time to move on.
-
-Here is what happens in the 3B model at the 50% limit, where layer 5 is pinned and layers 4, 6 and 7 are streamed.
-
-```mermaid
-sequenceDiagram
-    participant C as Compute threads
-    participant P as Pager workers
-    Note over P: Layer 6 is loaded except its first page
-    C->>P: Fault on the first page of layer 6 (the tripwire)
-    P->>C: Install that one page
-    P->>P: Evict layer 4
-    P->>P: Load layer 7, except its first page
-    Note over C: Compute works on layer 6 while layer 7 loads
-```
-
-The tripwire costs one small read per layer piece. If compute catches up and faults on part of a layer that is still waiting to be loaded, the fault reads it right away. The pager then takes that part off its queue so it isn't read twice.
-
-### Why the output can't change
-
-Every page is filled from the model file before the paused thread continues. The pager only evicts pages that llama.cpp never writes to. So llama.cpp always reads the correct weights. A bad choice about what to keep can make a run slower, but it can't change the output. Every run in our experiments checks this by comparing the output with unmodified llama.cpp's.
+**The output cannot change.** Every page is filled from the model file before the paused thread continues, and weights are never written. A bad decision about what to keep can cost time, but it cannot change the output.
 
 ## Results
 
-### How we measured
+We ran Llama 3.2 3B (a 2.0 GB file) and Llama 3.1 8B (a 4.9 GB file), both in 4-bit form, on virtual machines with 4 CPUs and 8 GB of memory. Each run is limited with a cgroup to the memory llama.cpp needs besides the weights, plus a share of the model file. It generates 64 tokens after the page cache is cleared.
 
-| | |
-|---|---|
-| **Machines** | Virtual machines with 4 CPUs and 8 GB of memory, running Ubuntu 24.04 and Linux 6.8. See [System](#system). |
-| **Models** | Llama 3.2 3B Instruct (2.0 GB file) and Llama 3.1 8B Instruct (4.9 GB file). Both store each weight in about 4 bits (Q4_K_M). |
-| **Memory limit** | A cgroup set with `systemd-run`. The limit is the memory llama.cpp needs besides the weights, plus 25%, 50%, 75% or 100% of the model file. Swap is off except in the swap baseline. |
-| **Workload** | Generate 64 tokens from the prompt "Hello" on the CPU, with greedy decoding. |
-| **Each run** | The page cache is cleared first. Time per token comes from llama.cpp's own timing report. The output is compared with unmodified llama.cpp's. |
+![Time per generated token at each memory limit for five systems on both models](results/charts/e19_time_per_token.png)
 
-### Main result
+| Model and limit | Unmodified | Swap | Full kernel hints | Pager | Pager speedup |
+|---|---|---|---|---|---|
+| 8B, 25% | 2,300 ms | 16,352 ms | 1,492 ms | 984 ms | 2.34x |
+| 8B, 50% | 2,352 ms | 15,270 ms | 1,152 ms | 738 ms | **3.19x** |
+| 8B, 75% | 2,096 ms | 6,397 ms | 697 ms | 456 ms | 4.59x |
+| 3B, 25% | 1,095 ms | 2,002 ms | 689 ms | 430 ms | 2.54x |
+| 3B, 50% | 1,081 ms | 1,960 ms | 513 ms | 331 ms | **3.27x** |
+| 3B, 75% | 1,092 ms | 1,421 ms | 329 ms | 214 ms | 5.10x |
 
-Memory limit at 50% of the model. Each number is the mean of 5 runs, all on one machine in one session.
+Time per generated token, mean of 5 runs (3 for swap), all on one machine in one session. The full kernel hints give the kernel the pager's plan through `mlock` and `madvise`, and they are built into this repo as a baseline.
 
-| Model | Unmodified llama.cpp | With the pager | Speedup | Read from disk per run |
-|---|---|---|---|---|
-| Llama 3.1 8B | 2,352 ms per token | 738 ms per token | **3.19x** | 203 GB vs 126 GB |
-| Llama 3.2 3B | 1,081 ms per token | 331 ms per token | **3.27x** | 124 GB vs 74 GB |
+**Why the pager is faster**
 
-Unmodified llama.cpp uses 4 compute threads and the pager uses 3. Each of these is the fastest setting for that system on 4 CPUs. Our goal at the start of the project was a 2x speedup on the 8B model at this limit.
+- The kernel evicts each layer before its next use, so unmodified llama.cpp barely gets faster with more memory. The pager turns the extra memory into pinned layers.
+- The pager reads 8 MB at a time with three threads, before compute arrives. The kernel reads 128 KB at a time, and only after a thread faults. Compute threads spend 84% of their time waiting on page faults without the pager, and 26 to 34% with it.
+- Swap is the slowest option everywhere, because it writes clean weights out to swap before reading them back.
 
-### What each idea added
-
-This is the 3B model at the 50% limit, with the pager's ideas added one at a time. It was measured earlier, on a different machine, so compare these numbers only with each other.
+**What each idea added** (3B at the 50% limit, measured earlier on a different machine)
 
 | Version | ms per token | Speedup |
 |---|---|---|
@@ -140,54 +89,10 @@ This is the 3B model at the 50% limit, with the pager's ideas added one at a tim
 | + 3 worker threads | 1,112 | 1.65x |
 | + loading ahead with tripwires | **697** | **2.63x** |
 
-Our first version was slower than llama.cpp itself, because one thread did all the reading through the page cache. Skipping the page cache gave the biggest jump. Extra workers did nothing on their own, but loading ahead needs them. One worker serves faults while the others load the next layer.
+**Where it doesn't help**
 
-### Compared with kernel hints
-
-We also wanted to know whether the kernel could do as well if it were told the plan. So we built a baseline that gives the kernel the pager's plan through memory hints. It locks the pinned layers with `mlock`, asks for the next streamed layer early with `MADV_WILLNEED`, and drops finished layers with `MADV_DONTNEED`.
-
-Memory limit at 50%, from the same runs as the main result:
-
-| Approach | 8B ms per token | 8B speedup | 3B ms per token | 3B speedup |
-|---|---|---|---|---|
-| Unmodified llama.cpp | 2,352 | 1.00x | 1,081 | 1.00x |
-| `MADV_SEQUENTIAL` hint only | 1,178 | 2.00x | 563 | 1.92x |
-| Full hints (pin, prefetch, drop) | 1,152 | 2.04x | 513 | 2.11x |
-| **The pager** | **738** | **3.19x** | **331** | **3.27x** |
-
-The hints help a lot, but the kernel still reads everything through the page cache. The pager is 1.55x to 1.56x faster than the best hints.
-
-### Why the pager is faster
-
-| | Unmodified llama.cpp | With the pager |
-|---|---|---|
-| What is read from disk per token | Every layer | Only the streamed layers |
-| How it is read | 128 KB readahead through the page cache | 8 MB `O_DIRECT` reads from 3 threads |
-| Share of time compute threads wait on page faults | 84% to 85% | 26% to 34% |
-
-We timed every page fault with bpftrace. With the pager, compute threads also take only about 1% as many faults.
-
-### At other memory limits
-
-These numbers also come from the same runs as the main result. Each is the mean of 5 runs, or 3 for swap.
-
-| Model and limit | Unmodified | Swap | Full hints | Pager | Pager speedup |
-|---|---|---|---|---|---|
-| 8B, 25% | 2,300 ms | 16,352 ms | 1,492 ms | 984 ms | 2.34x |
-| 8B, 50% | 2,352 ms | 15,270 ms | 1,152 ms | 738 ms | 3.19x |
-| 8B, 75% | 2,096 ms | 6,397 ms | 697 ms | 456 ms | 4.59x |
-| 3B, 25% | 1,095 ms | 2,002 ms | 689 ms | 430 ms | 2.54x |
-| 3B, 50% | 1,081 ms | 1,960 ms | 513 ms | 331 ms | 3.27x |
-| 3B, 75% | 1,092 ms | 1,421 ms | 329 ms | 214 ms | 5.10x |
-
-Unmodified llama.cpp barely gets faster with more memory, because the kernel still evicts each layer before its next use. The pager turns the extra memory into pinned layers. Moving the weights to swap was the slowest option at every limit.
-
-### Where it doesn't help
-
-- **The model fits in memory.** Then there is nothing to stream. With 4 compute threads, the pager is within the run-to-run noise of unmodified llama.cpp. With 3 threads it is about a third slower, so use 4 threads, or leave the pager off, when the model fits.
-- **The disk is slow.** With disk reads capped at 500 MB/s, the speedup fell from 2.29x to 1.63x on 3B and from 2.60x to 1.42x on 8B. Our virtual machines read from disk at 12 to 25 GB/s, which is much faster than a real SSD. So our main results are a favourable case for the pager.
-
-The raw logs, scripts and summaries of every experiment are in [`results/`](results/), along with the exact pager source each one ran with. [`results/README.md`](results/README.md) lists every experiment with its date and machine.
+- **The model fits in memory.** There is nothing to stream, and the pager with 4 compute threads is within the noise of unmodified llama.cpp.
+- **The disk is slow.** With disk reads capped at 500 MB/s, the 8B speedup fell from 2.60x to 1.42x. Our virtual machines read from disk at 12 to 25 GB/s, much faster than a real SSD.
 
 ## Our code
 
@@ -202,8 +107,8 @@ We built on **llama.cpp release [b11744](https://github.com/ggml-org/llama.cpp/t
 | [`pager/apply_pager_patch.py`](pager/apply_pager_patch.py) | The installer. It copies the two files above into llama.cpp and makes the changes listed below. It refuses to touch any llama.cpp version other than b11744. |
 | [`setup.sh`](setup.sh) | Sets up a fresh Ubuntu machine from start to finish. |
 | [`tests/`](tests/) | A stand-alone `userfaultfd` test, a test of the installer, a separate check of the layer map, and a benchmark of page layouts. |
-| [`scripts/`](scripts/) | Scripts that run the experiment grid, summarize logs and draw the charts. `scripts/deck_v3/` and the other presentation scripts build our slides. |
-| `results/<experiment>/` | Each experiment's run script and summary script, kept next to its results. |
+| [`scripts/`](scripts/) | Scripts that run the first grid, summarize logs and draw the report's charts. |
+| [`results/`](results/) | One folder per experiment, with its run script, raw logs, summary script and the exact pager source it used. [`results/README.md`](results/README.md) is the index. |
 
 ### Files we changed in llama.cpp
 
@@ -385,16 +290,65 @@ The `pin` and `stream` modes need a memory-lock limit larger than the pinned lay
 | Layer map | Reads the GGUF file with llama.cpp's own Python reader, separately from the pager. Its output should match what the pager prints with `LLAMA_PAGER_MAP=1`. | `PYTHONPATH=~/llama.cpp/gguf-py python3 tests/check_layer_map.py ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf` |
 | Output | Every experiment compares the generated text with unmodified llama.cpp's using `cmp`. Across two models, six prompts and limits from 25% to 100%, every run has matched. | Built into each experiment script |
 
-### Running the experiments
+## Reproducing the results
 
-Each experiment has a folder in `results/` with the script that ran it. The scripts expect this repository in `~/llama-uffd-pager`, llama.cpp in `~/llama.cpp` and the models in `~/models`, which is where the setup script puts them. Runs take from a few minutes to several hours, so start them in the background:
+### Requirements
+
+| Requirement | Why |
+|---|---|
+| An Ubuntu 24.04 machine set up with `setup.sh` | The scripts expect the repo in `~/llama-uffd-pager`, llama.cpp in `~/llama.cpp` and the models in `~/models`. |
+| Passwordless `sudo` | The scripts call `sudo -n` to clear the page cache, start each run in its cgroup and cap the disk speed. If `sudo` asks for a password, they stop at the first run. VCL machines have passwordless `sudo`. |
+| The 8B model | Most experiments use both models. Run `WITH_8B=1 bash setup.sh` to download it. |
+| 4 GB of free swap, for the final grid only | The swap baseline on 8B needs it. `results/queue_e20_e19.sh` adds a 4 GB swap file and then runs the final grid. |
+
+Times depend on the machine and its disk, so expect different times from ours. The speedups should be similar on a machine like ours.
+
+### A ten-minute check of the main result
+
+This runs unmodified llama.cpp and the pager on the 3B model at the 50% limit, then checks that the outputs match.
 
 ```bash
-cd ~/llama-uffd-pager
-nohup bash results/e20_dedup/e20.sh > ~/e20.log 2>&1 &
+cd ~/llama.cpp
+M=~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf
+FLAGS="-no-cnv -c 512 -ngl 0 --temp 0 --no-repack -n 64 -p Hello"
+
+sync && sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
+systemd-run --user --scope -p MemoryMax=1128M -p MemorySwapMax=0 \
+    ./build/bin/llama-completion -m $M -t 4 $FLAGS > plain.txt 2> plain.err
+
+sync && sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
+systemd-run --user --scope -p MemoryMax=1128M -p MemorySwapMax=0 \
+    env LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 \
+    ./build/bin/llama-completion -m $M -t 3 $FLAGS > pager.txt 2> pager.err
+
+cmp plain.txt pager.txt && echo "outputs are identical"
+grep " eval time" plain.err pager.err | grep -v prompt
 ```
 
-The grid of all systems and memory limits runs with `nohup bash scripts/run_grid.sh > ~/grid.log 2>&1 &`. You can stop and restart it, and it skips runs that have already finished.
+The last line prints the time per token of each run. On our machine it was about 1,080 ms for unmodified llama.cpp and 330 ms for the pager.
+
+### Rerunning an experiment
+
+[`results/README.md`](results/README.md) lists every experiment with the part of the report it backs, its run script, where its logs go, its summary script and how long it takes.
+
+1. Start the script in the background from the root of the repository.
+   ```bash
+   cd ~/llama-uffd-pager
+   nohup bash results/e5_slow_disk/e5.sh > ~/e5.log 2>&1 &
+   ```
+2. Summarize the new runs.
+   - Folders with their own `summarize_*.py` script read the `runs/` folder next to it. Copy your runs there first, then run the script.
+     ```bash
+     cp ~/e19/* results/e19_final_grid/runs/
+     python3 results/e19_final_grid/summarize_e19.py
+     ```
+   - The other folders use the shared summary script. Give it your log.
+     ```bash
+     python3 scripts/summarize_log.py ~/e5.log
+     ```
+3. Redraw the charts with `python3 scripts/make_charts.py`. For Figure 6, first copy `~/e2_versions/*.done` into `results/e2_versions/`.
+
+Copying replaces our runs in your copy of the repository, and `git checkout results/` brings them back. The notes at the end of each `summary.txt` describe our own runs.
 
 ## Figures and tables
 
@@ -427,6 +381,9 @@ python3 scripts/make_charts.py
 | Table 15: the fix for ranges read twice | `e20_dedup/` | `e20.sh` | `summarize_e20.py` |
 | Table 16: memory read speed of page layouts | `p6_page_layout/` | `run.sh`, which runs `tests/page_layout_bench.c` | `bench.log` has the best and median speed of each layout in each of five rounds. The table shows the median of the five medians. |
 | Table 18: where each result comes from | none | | |
+| Disk read speed, quoted in Table 5 | `fio_vcl2/` | run by hand with fio | `summary.txt` |
+| Layer map check, quoted in section 3.2 | `milestone3/`, `layer_map_8b/` | run by hand | `tests/check_layer_map.py` |
+| CPU profile of the first pager, quoted in sections 2.6 and 3.4 | `step3/` | `profile/prof.sh` (with perf) | `profile/summary.txt` |
 | First measurement, quoted in section 1.1 | `baseline/` | run by hand, with the output saved in the folder | none |
 | Page-cache trace, quoted in sections 1.1 and 3.5 | `e13_evict_trace/` | `e13.sh` (with bpftrace) | `plot_e13.py` |
 | Read size and worker count, quoted in section 3.4 | `a1_chunk/`, `a3_ahead/` | `a1.sh`, `a3.sh` | `scripts/summarize_log.py` on each folder's log. Each folder's `summary.txt` explains the results. |

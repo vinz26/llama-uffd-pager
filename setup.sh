@@ -20,8 +20,8 @@ LLAMA_DIR="${LLAMA_DIR:-$HOME/llama.cpp}"
 LLAMA_TAG="b11744"
 MODEL_DIR="${MODEL_DIR:-$HOME/models}"
 MODEL_FILE="Llama-3.2-3B-Instruct-Q4_K_M.gguf"
-# This URL worked on 2026-10-29. If the download fails, put the
-# URL you used originally here (see commands_history.txt).
+# This URL worked on 2026-10-29. If the download fails, set MODEL_URL to
+# another copy of the same file (results/models_sha256.txt has its checksum).
 MODEL_URL="${MODEL_URL:-https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/$MODEL_FILE}"
 MODEL_8B_FILE="Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"
 MODEL_8B_URL="${MODEL_8B_URL:-https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/resolve/main/$MODEL_8B_FILE}"
