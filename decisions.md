@@ -743,6 +743,14 @@ Replaced by D-70.
 - Trade-off accepted: less detail in the README itself. The details are still in `results/`.
 - Source: user request
 
+### D-86: The final grid is the report's main result, with its own chart
+- Date: 2026-12-01
+- Decision: `scripts/make_charts.py` draws a new chart, `results/charts/e19_time_per_token.png`, from `results/e19_final_grid/summary.csv`. It shows five systems at every limit on both models. The pager is drawn at its faster thread count at each limit (3 threads below 100%, 4 at 100% and with no limit). The README's main result, kernel-hints table and table of other limits now use E19 (8B 3.19x, 3B 3.27x at 50%) instead of E20, E14 and the first grid. The README's "Figures and tables" section follows the report's new numbering (Figures 1-6, Tables 1-18).
+- Why: E19 ran every system at every limit on one machine with the final code, so it replaces three older sources with one. Drawing the pager at 3 threads everywhere would show it 35% slower than it is when the model fits, where 4 threads is the right setting.
+- Other options: keep the first-grid chart (older code, 4 threads for every system, no hints baseline), or plot both pager thread counts (seven lines, hard to read).
+- Trade-off accepted: the README's 50% numbers changed slightly (3.16x and 3.34x from E20 became 3.19x and 3.27x from E19). Both ran on the same machine on the same day and agree within 2%.
+- Source: user request (report rewrite), while building
+
 ### Grid results
 - E1, the first 8B result (2026-11-06, 3 rounds, all IDENTICAL), at the 50% limit: normal 4863, pager 1962 ms per token (2.48x).
 - Grid (2026-11-06 to 11-07, 108 runs on one machine, all IDENTICAL): **8B at 50%: normal 4630, pager 1729 ms per token (2.68x). The proposal's success test is met.**

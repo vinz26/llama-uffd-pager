@@ -73,7 +73,7 @@ The pager wins whenever memory is tight, and is slower when it isn't (100% and n
 
 The pager reads 40% less from disk than the kernel (76 GB vs 127 GB per run): the kernel re-reads the whole model every token, the pager only the streamed layers. Every experiment is listed in `results/README.md`.
 
-**What's left** (section 7): submit the code and finish the report (E19 and E20 are done). The report's 6.2 should move to E19's numbers. The presentation is done. The charts are in `results/charts/`.
+**What's left** (section 7): submit the code and put the graded commit hash in the report (E19 and E20 are done). The report was restructured on 2026-12-01 to the professor's required sections, with E19 as its main result (D-86). The presentation is done. The charts are in `results/charts/`.
 
 ## 1b. New since 2026-11-17 (VCL-6, `152.7.176.216`)
 
@@ -194,7 +194,7 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 
 0. **Code submission, due the night of 2026-12-01.** The report must list the commit graded, and it must be pushed by then. The README now has the required sections and maps every figure and table in the report to its scripts (D-84). `setup.sh` installs every tool the experiments use (D-83). E19 has finished: commit its results and push again, then put the final commit hash in the report.
 1. **E19 is done** (2026-12-01, all 264 runs, findings in `results/e19_final_grid/summary.txt`). E15, E17 and E18 are summarized too. The presentation is done.
-2. **The report** (T10). The findings are in `results.md`, every experiment in `results/README.md`, and the figures in `results/charts/` (`python3 scripts/make_charts.py` remakes them). The report must state the limits listed in `PLAN.md`. A first draft with every section exists since 2026-12-01 as Smruthi's Claude doc "Final report: a layer-aware user-space pager for llama.cpp" (not in the repo, ask her to share it). Its main result (6.2) still uses the first grid, to be replaced by E19, and its related-work citations still need checking.
+2. **The report** (T10). The findings are in `results.md`, every experiment in `results/README.md`, and the figures in `results/charts/` (`python3 scripts/make_charts.py` remakes them). The report must state the limits listed in `PLAN.md`. A first draft with every section exists since 2026-12-01 as Smruthi's Claude doc "Final report: a layer-aware user-space pager for llama.cpp" (not in the repo, ask her to share it). On 2026-12-01 it was restructured into the required sections (Problem and approach, Technical detail, Evaluation, Limitations and next steps), with four diagrams, 18 numbered tables and E19 as the main result (section 3.3, Figure 5 from `scripts/make_charts.py`). Still open: the graded commit hash in Appendix A, the who-did-what table in Appendix B, and a check of the citations against the papers.
 3. **Cut for the deadline** (D-68), now partly done: the hints baseline (T5) is built and measured (D-73, E14); placement of pinned layers (part of T7) is E18. The fix for ranges read twice (T4, O-12) and the race (P4) are written (D-78, D-79), to be tested in E20. Still open: the buffer and read-size sweeps (rest of T7), `token_embd` on demand (T2).
 4. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, robustness. (Huge pages, P6, were done: no gain, D-69. The race, P4, is fixed by D-79.)
 

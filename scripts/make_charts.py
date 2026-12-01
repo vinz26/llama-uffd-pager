@@ -3,7 +3,8 @@
 
     python3 scripts/make_charts.py
 
-Reads results/grid/grid.csv (from scripts/collect.py) and results/e2_versions/*.done,
+Reads results/grid/grid.csv (from scripts/collect.py), results/e2_versions/*.done and
+results/e19_final_grid/summary.csv (from summarize_e19.py),
 and writes PNG files to results/charts/.
 """
 import csv
@@ -128,8 +129,61 @@ def e2_chart():
     plt.close(fig)
 
 
+def e19_chart():
+    """Final grid: time per token at each limit, five systems, both models (E19)."""
+    systems = [  # (system, threads), label, color, marker, line style
+        (("pager", "best"), "Pager (3 threads, or 4 when the model fits)", "#257de0", "o", "-"),
+        (("normal", "4"), "Unmodified llama.cpp", "#f47230", "s", "--"),
+        (("swap", "4"), "Swap", "#00b894", "^", ":"),
+        (("sequential", "4"), "Kernel hint MADV_SEQUENTIAL", "#f2a600", "D", "-."),
+        (("stream", "3"), "Full kernel hints (pin, prefetch, drop)", "#ee7fac", "v", (0, (5, 2, 1, 2))),
+    ]
+    cells = {}
+    with open(REPO / "results" / "e19_final_grid" / "summary.csv") as f:
+        for row in csv.DictReader(f):
+            cells[row["model"], row["limit"], row["system"], row["threads"]] = row
+
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), sharey=True)
+    for ax, (model, name) in zip(axes, MODELS):
+        for (system, threads), label, color, marker, style in systems:
+            xs, means, sds = [], [], []
+            for i, limit in enumerate(LIMITS):
+                if threads == "best":  # the pager's faster thread count at this limit
+                    options = [cells[model, limit, system, t] for t in ("3", "4")]
+                    row = min(options, key=lambda r: float(r["ms_per_token_mean"]))
+                else:
+                    row = cells.get((model, limit, system, threads))
+                if row:
+                    xs.append(i)
+                    means.append(float(row["ms_per_token_mean"]))
+                    sds.append(float(row["ms_per_token_sd"]))
+            ax.errorbar(xs, means, yerr=sds, color=color, marker=marker, linestyle=style,
+                        linewidth=2, markersize=7, markeredgecolor=SURFACE, markeredgewidth=1.5,
+                        capsize=3, elinewidth=1, label=label)
+        pager = float(cells[model, "50", "pager", "3"]["ms_per_token_mean"])
+        normal = float(cells[model, "50", "normal", "4"]["ms_per_token_mean"])
+        ax.annotate(f"{normal / pager:.2f}x faster\nthan unmodified", xy=(1, pager * 0.9),
+                    xytext=(1, pager * 0.4), ha="center", va="top", color=INK, fontsize=9,
+                    arrowprops=dict(arrowstyle="-", color=INK_2, lw=0.8))
+        ax.set_title(name, loc="left", fontsize=11, color=INK)
+        ax.set_xticks(range(len(LIMITS)), LIMIT_LABELS)
+        ax.set_xlabel("Memory limit (share of the model that fits)")
+        ax.grid(axis="x", visible=False)
+        ax.set_yscale("log")
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    axes[0].set_ylabel("Milliseconds per token (log scale, lower is better)")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 0.93))
+    fig.suptitle("Final grid: time per generated token, mean of 5 runs (swap 3), error bars = 1 standard deviation",
+                 x=0.01, y=0.995, ha="left", fontsize=12, color=INK)
+    fig.tight_layout(rect=(0, 0, 1, 0.83))
+    fig.savefig(OUT / "e19_time_per_token.png", dpi=200)
+    plt.close(fig)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    e19_chart()
     groups = load_grid()
     small_multiples(groups, "ms_per_token", 1.0, "Milliseconds per token (log scale, lower is better)",
                     "Time per generated token, mean of 3-6 runs, error bars = 1 standard deviation",

@@ -10,7 +10,7 @@ CSC 501 Operating Systems, NC State University, Fall 2026
 
 We built a pager that takes over this job from user space. It uses Linux `userfaultfd` to decide which layers of the model stay in memory and which are streamed in from disk just before they are needed. llama.cpp's compute code is not changed.
 
-With memory for half of the model, the pager makes llama.cpp **3.16x faster on Llama 3.1 8B** and **3.34x faster on Llama 3.2 3B**. The text it generates is the same as unmodified llama.cpp, byte for byte, in every run we made.
+With memory for half of the model, the pager makes llama.cpp **3.19x faster on Llama 3.1 8B** and **3.27x faster on Llama 3.2 3B**. The text it generates is the same as unmodified llama.cpp, byte for byte, in every run we made.
 
 ## Contents
 
@@ -123,8 +123,8 @@ Memory limit at 50% of the model. Each number is the mean of 5 runs, all on one 
 
 | Model | Unmodified llama.cpp | With the pager | Speedup | Read from disk per run |
 |---|---|---|---|---|
-| Llama 3.1 8B | 2,374 ms per token | 751 ms per token | **3.16x** | 203 GB vs 126 GB |
-| Llama 3.2 3B | 1,099 ms per token | 329 ms per token | **3.34x** | 124 GB vs 74 GB |
+| Llama 3.1 8B | 2,352 ms per token | 738 ms per token | **3.19x** | 203 GB vs 126 GB |
+| Llama 3.2 3B | 1,081 ms per token | 331 ms per token | **3.27x** | 124 GB vs 74 GB |
 
 Unmodified llama.cpp uses 4 compute threads and the pager uses 3. Each of these is the fastest setting for that system on 4 CPUs. Our goal at the start of the project was a 2x speedup on the 8B model at this limit.
 
@@ -146,16 +146,16 @@ Our first version was slower than llama.cpp itself, because one thread did all t
 
 We also wanted to know whether the kernel could do as well if it were told the plan. So we built a baseline that gives the kernel the pager's plan through memory hints. It locks the pinned layers with `mlock`, asks for the next streamed layer early with `MADV_WILLNEED`, and drops finished layers with `MADV_DONTNEED`.
 
-Memory limit at 50%, mean of 3 runs on one machine, before the last fixes to the pager:
+Memory limit at 50%, from the same runs as the main result:
 
 | Approach | 8B ms per token | 8B speedup | 3B ms per token | 3B speedup |
 |---|---|---|---|---|
-| Unmodified llama.cpp | 2,354 | 1.00x | 1,093 | 1.00x |
-| `MADV_SEQUENTIAL` hint only | 1,171 | 2.01x | 556 | 1.97x |
-| Full hints (pin, prefetch, drop) | 1,096 | 2.15x | 525 | 2.08x |
-| **The pager** | **760** | **3.10x** | **338** | **3.23x** |
+| Unmodified llama.cpp | 2,352 | 1.00x | 1,081 | 1.00x |
+| `MADV_SEQUENTIAL` hint only | 1,178 | 2.00x | 563 | 1.92x |
+| Full hints (pin, prefetch, drop) | 1,152 | 2.04x | 513 | 2.11x |
+| **The pager** | **738** | **3.19x** | **331** | **3.27x** |
 
-The hints help a lot, but the kernel still reads everything through the page cache. The pager is 1.4x to 1.6x faster than the best hints.
+The hints help a lot, but the kernel still reads everything through the page cache. The pager is 1.55x to 1.56x faster than the best hints.
 
 ### Why the pager is faster
 
@@ -169,22 +169,22 @@ We timed every page fault with bpftrace. With the pager, compute threads also ta
 
 ### At other memory limits
 
-These numbers come from an earlier version of the pager on another machine. Every system used 4 compute threads, with 3 runs each. Compare them only with each other.
+These numbers also come from the same runs as the main result. Each is the mean of 5 runs, or 3 for swap.
 
-| Model and limit | Unmodified | Swap | Pager | Pager speedup |
-|---|---|---|---|---|
-| 8B, 25% | 4,515 ms | 24,501 ms | 2,366 ms | 1.91x |
-| 8B, 50% | 4,630 ms | 14,980 ms | 1,729 ms | 2.68x |
-| 8B, 75% | 4,274 ms | 9,339 ms | 1,439 ms | 2.97x |
-| 3B, 25% | 2,567 ms | 4,314 ms | 1,220 ms | 2.10x |
-| 3B, 50% | 2,320 ms | 4,434 ms | 935 ms | 2.48x |
-| 3B, 75% | 2,349 ms | 3,221 ms | 645 ms | 3.64x |
+| Model and limit | Unmodified | Swap | Full hints | Pager | Pager speedup |
+|---|---|---|---|---|---|
+| 8B, 25% | 2,300 ms | 16,352 ms | 1,492 ms | 984 ms | 2.34x |
+| 8B, 50% | 2,352 ms | 15,270 ms | 1,152 ms | 738 ms | 3.19x |
+| 8B, 75% | 2,096 ms | 6,397 ms | 697 ms | 456 ms | 4.59x |
+| 3B, 25% | 1,095 ms | 2,002 ms | 689 ms | 430 ms | 2.54x |
+| 3B, 50% | 1,081 ms | 1,960 ms | 513 ms | 331 ms | 3.27x |
+| 3B, 75% | 1,092 ms | 1,421 ms | 329 ms | 214 ms | 5.10x |
 
-Moving the weights to swap was the slowest option at every limit.
+Unmodified llama.cpp barely gets faster with more memory, because the kernel still evicts each layer before its next use. The pager turns the extra memory into pinned layers. Moving the weights to swap was the slowest option at every limit.
 
 ### Where it doesn't help
 
-- **The model fits in memory.** Then there is nothing to stream. The pager is about as fast as unmodified llama.cpp, and up to 11% slower on the 3B model.
+- **The model fits in memory.** Then there is nothing to stream. With 4 compute threads, the pager is within the run-to-run noise of unmodified llama.cpp. With 3 threads it is about a third slower, so use 4 threads, or leave the pager off, when the model fits.
 - **The disk is slow.** With disk reads capped at 500 MB/s, the speedup fell from 2.29x to 1.63x on 3B and from 2.60x to 1.42x on 8B. Our virtual machines read from disk at 12 to 25 GB/s, which is much faster than a real SSD. So our main results are a favourable case for the pager.
 
 The raw logs, scripts and summaries of every experiment are in [`results/`](results/), along with the exact pager source each one ran with. [`results/README.md`](results/README.md) lists every experiment with its date and machine.
@@ -398,40 +398,43 @@ The grid of all systems and memory limits runs with `nohup bash scripts/run_grid
 
 ## Figures and tables
 
-This table shows where each figure and table in our report comes from. All folders are under `results/`. All raw data is in the repository. The only files left out are the models, which the setup script downloads.
+This section shows where each figure and table in our report comes from. All folders are under `results/`. All raw data is in the repository. The only files left out are the models, which the setup script downloads.
 
 Each run script writes one log line per run, with the time per token, the data read from disk and whether the output matched. The summary script turns that log into the numbers in the report. A speedup is always the ratio of two means from the summary.
 
 Run the summary scripts from the root of the repository. They need only Python. The chart script also needs matplotlib.
 
 ```bash
+python3 results/e19_final_grid/summarize_e19.py
 python3 scripts/summarize_log.py results/e5_slow_disk/e5.log
-python3 results/e14_hints/summarize_e14.py
+python3 scripts/make_charts.py
 ```
 
 | Figure or table in the report | Data | Run script | Summary or plotting script |
 |---|---|---|---|
-| Figure: how the pager serves a missing page (section 3) | none, it is a diagram | | |
-| Table: memory budget and pinned layers at each limit (section 5) | `grid/` | `scripts/run_grid.sh` | The pager prints this at start-up, in each run's `.err` file. The limits follow the rule in [Under a memory limit](#under-a-memory-limit). |
-| Table: correctness checks (6.1) | `grid/`, `e3_correctness/`, `e10_prompts/`, `e17_correctness/`, `e20_dedup/` | `scripts/run_grid.sh`, `e3.sh`, `e10.sh`, `e17.sh`, `e20.sh` | `scripts/collect.py`, `scripts/summarize_log.py` (for `e3.log` and `e10.log`), `summarize_e17.py`, `summarize_e20.py` |
-| Figure: time per token at each memory limit (6.2) | `grid/` | `scripts/run_grid.sh` | `scripts/collect.py` makes `grid/grid.csv`, then `scripts/make_charts.py` draws `charts/time_per_token.png` |
-| Table: speedup at each memory limit (6.2) | `grid/`, `e11_threads/`, `e20_dedup/` | `scripts/run_grid.sh`, `e11.sh`, `e20.sh` | `scripts/collect.py` for the first two columns. For the last column, `scripts/summarize_log.py` on `e11.log` (25% and 75%) and `summarize_e20.py` (50%). |
-| Figure: time per token as each idea is added (6.3) | `e2_versions/` | `e2.sh` | `scripts/make_charts.py` draws `charts/e2_versions.png` |
-| Figure: data read from disk at each memory limit (6.4) | `grid/` | `scripts/run_grid.sh` | `scripts/make_charts.py` draws `charts/disk_reads.png` |
-| Table: share of time spent in page faults (6.4) | `e15_fault_wait/` | `e15.sh` (with bpftrace) | `summarize_e15.py` |
-| Table: kernel hints and the pager (6.5) | `e14_hints/` | `e14.sh` | `summarize_e14.py` |
-| Table: distance from the lower bound (6.6) | `e16_lower_bound/`, `e14_hints/` | `e16.sh` | `summarize_e16.py` |
-| Table: speedup with disk reads capped (6.7) | `e5_slow_disk/`, `e6_8b_slow_disk/` | `e5.sh`, `e6.sh` | `scripts/summarize_log.py` on `e5.log` and `e6.log` |
-| Table: compute thread counts (6.7) | `e9_headline/` | `e9.sh` | `scripts/summarize_log.py` on `e9.log` |
-| Table: the fix for ranges read twice (6.7) | `e20_dedup/` | `e20.sh` | `summarize_e20.py` |
-| Table: time per token with no memory limit (6.8) | `e8_overhead/` | `e8.sh` | `scripts/summarize_log.py` on `e8.log` (best and median columns) |
-| Table: memory read speed of page layouts (6.9) | `p6_page_layout/` | `run.sh`, which runs `tests/page_layout_bench.c` | `bench.log` has the best and median speed of each layout in each of five rounds. The table shows the median of the five medians. |
-| Page-cache trace quoted in sections 2 and 6.4 | `e13_evict_trace/` | `e13.sh` (with bpftrace) | `plot_e13.py` |
-| Placement of pinned layers quoted in 6.7 | `e18_pin_place/` | `e18.sh` | `summarize_e18.py` |
-| Read size, worker count and loading ahead, quoted in 6.3 | `a1_chunk/`, `a2_workers/`, `a3_ahead/` | `a1.sh`, `a2.sh`, `a3.sh` | `scripts/summarize_log.py` on each folder's log. Each folder's `summary.txt` explains the results. |
-| Final grid of all systems and limits | `e19_final_grid/` | `e19.sh` | `summarize_e19.py` |
+| Figures 1 to 4: diagrams of the problem and the design | none | | |
+| Tables 1, 2, 3, 5, 7 and 17: descriptive tables | none | | |
+| Table 4: the budget split for 3B at 50% | `e19_final_grid/runs/` | `e19.sh` | The pager prints the split at start-up, in each run's `.err` file. |
+| Table 6: limits, budgets and pinned layers | `e19_final_grid/runs/` | `e19.sh` | The same start-up line. The limits follow the rule in [Under a memory limit](#under-a-memory-limit). |
+| Table 8: correctness checks | `e19_final_grid/`, `e20_dedup/`, `e17_correctness/`, `e10_prompts/`, `e3_correctness/`, `grid/` | `e19.sh`, `e20.sh`, `e17.sh`, `e10.sh`, `e3.sh`, `scripts/run_grid.sh` | `summarize_e19.py`, `summarize_e20.py`, `summarize_e17.py`, `scripts/summarize_log.py` (for `e3.log` and `e10.log`) and `scripts/collect.py` |
+| Figure 5: time per token at each memory limit | `e19_final_grid/` | `e19.sh` | `summarize_e19.py` writes `summary.csv`, then `scripts/make_charts.py` draws `charts/e19_time_per_token.png` |
+| Tables 9 and 10: speedups, time and bytes read | `e19_final_grid/` | `e19.sh` | `summarize_e19.py` |
+| Figure 6: time per token as each idea is added | `e2_versions/` | `e2.sh` | `scripts/make_charts.py` draws `charts/e2_versions.png` |
+| Table 11: share of time spent in page faults | `e15_fault_wait/` | `e15.sh` (with bpftrace) | `summarize_e15.py` |
+| Table 12: what each kernel hint does | `e14_hints/` | `e14.sh` | `summarize_e14.py` |
+| Table 13: distance from the lower bound | `e16_lower_bound/`, `e14_hints/` | `e16.sh` | `summarize_e16.py` |
+| Table 14: speedup with disk reads capped | `e5_slow_disk/`, `e6_8b_slow_disk/` | `e5.sh`, `e6.sh` | `scripts/summarize_log.py` on `e5.log` and `e6.log` |
+| Table 15: the fix for ranges read twice | `e20_dedup/` | `e20.sh` | `summarize_e20.py` |
+| Table 16: memory read speed of page layouts | `p6_page_layout/` | `run.sh`, which runs `tests/page_layout_bench.c` | `bench.log` has the best and median speed of each layout in each of five rounds. The table shows the median of the five medians. |
+| Table 18: where each result comes from | none | | |
+| First measurement, quoted in section 1.1 | `baseline/` | run by hand, with the output saved in the folder | none |
+| Page-cache trace, quoted in sections 1.1 and 3.5 | `e13_evict_trace/` | `e13.sh` (with bpftrace) | `plot_e13.py` |
+| Read size and worker count, quoted in section 3.4 | `a1_chunk/`, `a3_ahead/` | `a1.sh`, `a3.sh` | `scripts/summarize_log.py` on each folder's log. Each folder's `summary.txt` explains the results. |
+| Thread counts, quoted in section 3.1 | `e9_headline/` | `e9.sh` | `scripts/summarize_log.py` on `e9.log` |
+| Pin placement, quoted in section 3.8 | `e18_pin_place/` | `e18.sh` | `summarize_e18.py` |
+| Noise without a limit, quoted in section 3.9 | `e8_overhead/` | `e8.sh` | `scripts/summarize_log.py` on `e8.log` |
 
-The tables in this README come from the same data. The main result is from `summarize_e20.py`, what each idea added is from `e2_versions/`, the kernel-hints comparison is from `summarize_e14.py`, and the other memory limits are from `scripts/collect.py`.
+The tables in this README come from the same data. The main result, the kernel-hints comparison and the other memory limits are from `summarize_e19.py`, and what each idea added is from `e2_versions/`.
 
 ## Limitations and future work
 
