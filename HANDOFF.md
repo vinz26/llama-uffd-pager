@@ -1,6 +1,6 @@
 # Handoff: where the project is and how to carry on
 
-Last updated 2026-12-01 (two pager fixes, D-78 and D-79, measured in E20; E19 rerunning on VCL-7). Before that 2026-11-18 (new experiments E12-E19 on VCL-6, hints baseline built, 15-minute deck). Read this first; it points to everything else. For the newest work, section 1b below is current; `PLAN.md`'s status predates it.
+Last updated 2026-12-01 (two pager fixes, D-78 and D-79, measured in E20; E19 rerun on VCL-7 finished and summarized). Before that 2026-11-18 (new experiments E12-E19 on VCL-6, hints baseline built, 15-minute deck). Read this first; it points to everything else. For the newest work, section 1b below is current; `PLAN.md`'s status predates it.
 
 ## 1. Where things stand
 
@@ -73,7 +73,7 @@ The pager wins whenever memory is tight, and is slower when it isn't (100% and n
 
 The pager reads 40% less from disk than the kernel (76 GB vs 127 GB per run): the kernel re-reads the whole model every token, the pager only the streamed layers. Every experiment is listed in `results/README.md`.
 
-**What's left** (section 7): finish the E19 rerun on VCL-7 and summarize it (E20 is done); then submit the code and write the report. The presentation is done. The charts are in `results/charts/`.
+**What's left** (section 7): submit the code and finish the report (E19 and E20 are done). The report's 6.2 should move to E19's numbers. The presentation is done. The charts are in `results/charts/`.
 
 ## 1b. New since 2026-11-17 (VCL-6, `152.7.176.216`)
 
@@ -88,7 +88,7 @@ The machine and every change are recorded in `results/environment_vcl_152.7.176.
 | E17 | 5 more prompts on the final code, pager 25/50%, hints 50% | done | all 30 pager and hints runs identical to unmodified, and all match E3/E10's earlier references |
 | E15 | time spent waiting in page faults, one bpftrace probe for every system (D-76) | done | compute threads wait in faults 84-85% of the run unmodified, 70-77% with hints, 26-34% with the pager (`-t 3`) |
 | E18 | pinned layers spread vs bunched, `LLAMA_PAGER_PIN` (D-74) | done | spread 1.07-1.11x faster at 75%, about equal at 50%, never worse: default stays |
-| E19 | final grid: 6 systems x 5 limits x 2 models, 5 rounds (swap 3) (D-77) | **rerun on VCL-7 (D-81)**: queued after E20 in tmux session `queue` (`results/queue_e20_e19.sh`), about 5 hours. The incomplete VCL-6 run was erased (still in git, commit b328272) | |
+| E19 | final grid: 6 systems x 5 limits x 2 models, 5 rounds (swap 3) (D-77) | done, rerun on VCL-7 (D-81), 2026-12-01 10:14-14:28 EST. The incomplete VCL-6 run was erased (still in git, commit b328272) | all 264 identical; below 100% pager `-t 3` fastest everywhere: over unmodified 8B 2.34x / 3.19x / 4.59x, 3B 2.54x / 3.27x / 5.10x at 25 / 50 / 75%, 1.52-1.60x over the full hints baseline; swap slowest; pager `-t 4` within 2% of unmodified without pressure |
 | E20 | the two fixes below, each fix's old and new behaviour in one session (D-80) | done (VCL-7, 2026-12-01 08:36-10:14 EST) | all 70 identical; with the fix reads = installed; 8B 1.05x faster (3 workers), 1.28x (1 worker), 1.14x at 500 MB/s; pager vs unmodified at 50%: 8B 3.16x, 3B 3.34x |
 
 The queue runs in tmux session `queue` on VCL-6 (`results/queue_e15_e19.sh`; resumable). Logs are copied to `results/<exp>/runs/` from the Mac. The 15-minute deck (`results/presentation/deck_v3/`) quotes the E13 trace on slide 2. E14 (the hints baseline) isn't on a slide, only in the conclusion's notes. 19 slides, no backup slides; E15-E19 aren't in it yet.
@@ -99,7 +99,7 @@ Code changes: the hints baseline in `pager/llama-pager.cpp` (installer now also 
 - **D-78, ranges read twice (T4, O-12):** a fault now takes the queued load-ahead ranges it reads off the queue. `LLAMA_PAGER_DEDUP=0` restores the old behaviour, for E20 only.
 - **D-79, the known race (P4):** a range whose layer was evicted while it loaded is dropped again (`drop_if_evicted()`), so it can't sit above the budget.
 - Both print a new line at exit: `[pager] queued ranges a fault read first: N, ranges dropped after a late load: M`.
-- E20 is done (`results/e20_dedup/summary.txt`). E19 runs after it in tmux session `queue` on VCL-7 (about 4.5 hours from 10:14 EST); its logs go to `~/e19` and `~/e19.log`, copied to `results/e19_final_grid/`. VCL-7 is recorded in `results/environment_vcl_152.7.177.150.txt`; the Mac's `~/.ssh/id_ed25519_vcl` key is installed on it.
+- E20 is done (`results/e20_dedup/summary.txt`). E19 ran after it in tmux session `queue` on VCL-7 (10:14-14:28 EST) and is summarized in `results/e19_final_grid/summary.txt`; all its logs are copied to `results/e19_final_grid/`. VCL-7 is recorded in `results/environment_vcl_152.7.177.150.txt`; the Mac's `~/.ssh/id_ed25519_vcl` key is installed on it.
 
 ## 2. Set up a machine for the project (about 15 minutes)
 
@@ -192,8 +192,8 @@ The full call flow, thread by thread and with line numbers, is in `flow.md`.
 
 **What to do next is at the top of `PLAN.md`.** `NEXT_TASKS.md` has each task's detail and current status. In short:
 
-0. **Code submission, due the night of 2026-12-01.** The report must list the commit graded, and it must be pushed by then. The README now has the required sections and maps every figure and table in the report to its scripts (D-84). `setup.sh` installs every tool the experiments use (D-83). When E19 finishes, commit its results and push again, then put the final commit hash in the report.
-1. **Finish E19 on VCL-7** (section 1b; E20 is done). Then summarize it: `summarize_e19.py` makes the tables, and its findings have to be written from the new numbers. E15, E17 and E18 are summarized (2026-12-01). The presentation is done.
+0. **Code submission, due the night of 2026-12-01.** The report must list the commit graded, and it must be pushed by then. The README now has the required sections and maps every figure and table in the report to its scripts (D-84). `setup.sh` installs every tool the experiments use (D-83). E19 has finished: commit its results and push again, then put the final commit hash in the report.
+1. **E19 is done** (2026-12-01, all 264 runs, findings in `results/e19_final_grid/summary.txt`). E15, E17 and E18 are summarized too. The presentation is done.
 2. **The report** (T10). The findings are in `results.md`, every experiment in `results/README.md`, and the figures in `results/charts/` (`python3 scripts/make_charts.py` remakes them). The report must state the limits listed in `PLAN.md`. A first draft with every section exists since 2026-12-01 as Smruthi's Claude doc "Final report: a layer-aware user-space pager for llama.cpp" (not in the repo, ask her to share it). Its main result (6.2) still uses the first grid, to be replaced by E19, and its related-work citations still need checking.
 3. **Cut for the deadline** (D-68), now partly done: the hints baseline (T5) is built and measured (D-73, E14); placement of pinned layers (part of T7) is E18. The fix for ranges read twice (T4, O-12) and the race (P4) are written (D-78, D-79), to be tested in E20. Still open: the buffer and read-size sweeps (rest of T7), `token_embd` on demand (T2).
 4. **Future work for the report** (P1-P6): overhead with no limit (O-7), removing UFFDIO_COPY's copy, bare metal, robustness. (Huge pages, P6, were done: no gain, D-69. The race, P4, is fixed by D-79.)

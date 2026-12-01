@@ -68,9 +68,28 @@ for m in ("8b", "3b"):
         L.append(f"  {lim:8s}" + "".join(cells))
     L.append("")
 
-# Findings are written from the rerun's numbers once it has finished (D-81).
-L += ["Findings: not written yet.",
-      "Caveats: one VM whose disk is served from host memory. Speedups use each system's mean."]
+# Findings written from the VCL-7 rerun's numbers (D-81), all 264 runs, 2026-12-01.
+L += ["Findings (VCL-7, 2026-12-01 10:14-14:28 EST, all 264 runs):",
+      "1. Every run exits 0 and gives exactly the unmodified text, at every limit, for all six systems.",
+      "2. Below 100%, pager -t3 is the fastest system at every limit on both models. Over unmodified it is",
+      "   8B 2.34x / 3.19x / 4.59x and 3B 2.54x / 3.27x / 5.10x at 25 / 50 / 75%. Over the best other system",
+      "   (always the full hints baseline, stream -t3) it is 1.52x to 1.60x.",
+      "3. Unmodified llama.cpp gains nothing from more memory until the whole model fits: 8B 2.1-2.4 s and",
+      "   3B 1.08-1.10 s per token at 25, 50 and 75%, reading 168-203 GB (8B) and 123-124 GB (3B) per run.",
+      "   The pager uses the extra memory for pinned layers: 8B 984 -> 738 -> 456 ms, reads 174 -> 126 -> 70 GB.",
+      "4. The sequential hint reads less than the pager at 50% (8B 101 vs 126 GB, 3B 68 vs 74 GB) but is",
+      "   1.60x (8B) and 1.70x (3B) slower. So at 50% the pager's lead comes from how it reads, not from",
+      "   reading fewer bytes. At 75% the sequential hint loses most of its gain (8B 1749 ms, 154 GB).",
+      "5. Swap is the slowest system everywhere below 100%: 8B 16.4 s per token at 25% and 15.3 s at 50%",
+      "   (6.5x slower than unmodified at 50%, 21x slower than the pager), 3B 2.0 s at 25% and 50%.",
+      "6. With pressure, 3 compute threads beat 4 for the pager by 1.16x to 1.23x (a core is left for the",
+      "   workers). Without pressure (100% and no limit), -t4 is the right choice: it is within 2% of",
+      "   unmodified on 8B and on 3B at 100% (3B no limit: 68.3 vs 64.5 ms, sd 6.1), while -t3 is 34-38% slower.",
+      "7. The numbers agree with E20, run earlier the same day on the same VM: 8B 50% pager 738 vs 751 ms,",
+      "   unmodified 2352 vs 2374 ms. 3B 331 vs 329 ms, 1081 vs 1099 ms. And with E14 (VCL-6, older code,",
+      "   3 runs): pager 760 / 338 ms, stream 1096 / 525 ms, sequential 1171 / 556 ms at 50%.",
+      "Caveats: one VM whose disk is served from host memory (12-25 GB/s), so reads are cheap. Speedups use",
+      "each system's mean. Swap has 3 rounds, the rest 5. GB are 1024 MB."]
 
 (D / "summary.txt").write_text("\n".join(L) + "\n")
 with open(D / "summary.csv", "w", newline="") as fh:

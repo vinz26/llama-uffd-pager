@@ -1,0 +1,1 @@
+14:26:00 3b_100_sequential_t4_r5 exit=0 seconds=7 read_MB=1943 swapin=0 swapout=0 eval="65.99 ms per token" output=IDENTICAL peak_KB=2104772 memory_limit=2091M budget_mb=1925

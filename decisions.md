@@ -668,7 +668,7 @@ Replaced by D-70.
 - Why: the earlier grid (VCL-3) had 3 runs, only `-t 4`, and no hints baseline; later results came from other machines and sessions. This grid puts every system the report compares in one session on one machine.
 - Other options: 5 rounds of swap too (about 2 more hours; swap is the slowest system everywhere in the old grid, so more rounds wouldn't change any conclusion); keep 2 GB of swap and skip 8B swap at 25% and 50%.
 - Trade-off accepted: about 6 hours of machine time. The swap file is on the same virtual disk and may perform differently from VCL-3's swap partition, so swap numbers aren't comparable across machines.
-- Result: the first run, on VCL-6 (2026-11-17), stopped being copied after 163 of 264 runs, and VCL-6 became unreachable. On 2026-12-01 Smruthi had those results erased and E19 run again on VCL-7 (D-81). The erased files are still in git, in commit b328272.
+- Result: the first run, on VCL-6 (2026-11-17), stopped being copied after 163 of 264 runs, and VCL-6 became unreachable. On 2026-12-01 Smruthi had those results erased and E19 run again on VCL-7 (D-81). The erased files are still in git, in commit b328272. The VCL-7 rerun finished all 264 runs; its results are under D-81.
 - Source: while building
 
 ### D-78: A fault takes the queued ranges it reads off the queue (resolves O-12)
@@ -707,6 +707,7 @@ Replaced by D-70.
 - Why: Smruthi's call: VCL-6 isn't coming back, and an experiment with 2-3 runs per cell on code that has since changed isn't the final grid. Running after E20 keeps the two experiments from slowing each other's runs.
 - Other options: keep the 163 runs and add rounds 4-5 on VCL-7 (mixes two machines and two code versions in one table); keep them as a separate, older result (Smruthi chose to erase them).
 - Trade-off accepted: about 5 more hours of machine time (inferred from the VCL-6 run: 163 runs took 3 h 18 min, and rounds 4-5 have no swap runs). The reservation must last until E20 and E19 have both finished.
+- Result (2026-12-01, 10:14-14:28 EST, 4 h 14 min): all 264 runs exit 0 and are IDENTICAL. Below 100%, pager `-t 3` is the fastest system at every limit on both models: over unmodified 8B 2.34x / 3.19x / 4.59x and 3B 2.54x / 3.27x / 5.10x at 25 / 50 / 75%, and 1.52x to 1.60x over the full hints baseline (`stream`), the best other system everywhere. Unmodified llama.cpp stays at the same speed from 25% to 75%. Swap is the slowest everywhere (8B at 50%: 6.5x slower than unmodified). Without pressure, the pager at `-t 4` is within 2% of unmodified (3B with no limit: 6% slower, within the noise). Matches E20 from the same morning within 2%. `results/e19_final_grid/summary.txt`.
 - Source: while building
 
 ### D-82: One script that turns any experiment log into a table (`scripts/summarize_log.py`)
