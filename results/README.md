@@ -11,6 +11,8 @@ Each folder holds one experiment from our report, laid out the same way:
 | `summary.txt` | The numbers quoted in the report |
 | `llama-pager.h`, `llama-pager.cpp` | The exact pager source the experiment ran with |
 
+Each folder also has its own `README.md` that explains what the experiment asks, what it ran, what we found and how to rerun it.
+
 To rerun an experiment, use `reproduce.sh` in the root of the repository (see the main [README](../README.md#reproducing-the-results)). It saves your results in `~/reproduced/<folder>/`, so you can compare them with ours here.
 
 ## Which folder backs which part of the report
@@ -28,7 +30,7 @@ To rerun an experiment, use `reproduce.sh` in the root of the repository (see th
 | Table 12 | `kernel_hints/` | Each kind of kernel hint | 1.3 h |
 | Table 13 | `lower_bound/` | Compute time and disk speed for the lower bound | 0.1 h |
 | Table 14 | `slow_disk_3b/`, `slow_disk_8b/` | Disk reads capped with the cgroup io controller | 0.6 h, 1.1 h |
-| Table 16 | `huge_pages/` | Memory read speed of page layouts (`run.sh`), and llama.cpp with huge pages (`p6b.sh`, `p6c.sh`) | 0.8 h |
+| Table 16 | `huge_pages/` | Memory read speed of page layouts (`run.sh`), and llama.cpp with huge pages (`p6b.sh`, `p6c.sh`) | 3 min, and 0.8 h for the llama.cpp runs |
 | Sections 1.1 and 3.5 | `page_cache_trace/` | Page-cache trace of unmodified llama.cpp (bpftrace) | 0.1 h |
 | Section 3.1 | `thread_counts/` | Both systems at 3 and 4 compute threads | 1.0 h |
 | Section 3.4 | `read_size/` | Read sizes of 4, 8 and 16 MB | under 1 h |
@@ -39,6 +41,20 @@ To rerun an experiment, use `reproduce.sh` in the root of the repository (see th
 | Section 3.2 | `layer_map_3b/`, `layer_map_8b/` | The pager's layer map against llama.cpp's own GGUF reader (run by hand with `../tests/check_layer_map.py`) | minutes |
 | Sections 2.6 and 3.4 | `first_pager_profile/` | CPU profile of the first pager with perf (`profile/prof.sh`) | minutes |
 | Table 5 | `disk_speed/` | Disk read speed with fio (run by hand) | minutes |
+
+## Systems compared
+
+The experiments compare these ways of running llama.cpp under a memory limit. Each folder's `README.md` says which ones it uses.
+
+| System | How the weights reach memory | Compute threads |
+|---|---|---|
+| Unmodified llama.cpp | llama.cpp maps the model file with `mmap()`, and the kernel's page cache decides what stays in memory. This is the baseline. | 4 |
+| Swap | llama.cpp reads the weights into ordinary memory (`--load-mode none`), and the kernel swaps them out under the limit. | 4 |
+| `MADV_SEQUENTIAL` hint | Unmodified llama.cpp plus one hint on the whole file, telling the kernel that it is read in order. | 4 |
+| Full kernel hints | Unmodified llama.cpp plus the pager's plan given to the kernel as hints: `mlock` on the pinned layers, `MADV_WILLNEED` on the next streamed layer and `MADV_DONTNEED` on finished ones (`LLAMA_HINTS=stream`). | 3 |
+| The pager | Our userfaultfd pager (`LLAMA_PAGER=1`) with a memory budget. | 3, or 4 when the model fits |
+
+A memory limit of 50% means the cgroup allows the memory llama.cpp needs besides the weights, plus half of the model file. Every run is checked against the output of unmodified llama.cpp with no limit.
 
 ## Other files
 

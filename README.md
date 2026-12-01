@@ -109,7 +109,7 @@ We built on **llama.cpp release [b11744](https://github.com/ggml-org/llama.cpp/t
 | [`reproduce.sh`](reproduce.sh) | Reruns any experiment from the report, summarizes it and redraws the charts. |
 | [`tests/`](tests/) | A stand-alone `userfaultfd` test, a test of the installer, a separate check of the layer map, and a benchmark of page layouts. |
 | [`scripts/`](scripts/) | Scripts that run the first grid, summarize logs and draw the report's charts. |
-| [`results/`](results/) | One folder per experiment, with its run script, raw logs, summary script and the exact pager source it used. [`results/README.md`](results/README.md) is the index. |
+| [`results/`](results/) | One folder per experiment, with its run script, raw logs, summary and the exact pager source it used. Each folder's `README.md` explains the experiment, and [`results/README.md`](results/README.md) is the index. |
 
 ### Files we changed in llama.cpp
 
@@ -330,7 +330,7 @@ An experiment that stops can be started again with the same command, and it skip
 
 ## Figures and tables
 
-This table shows where each figure and table in our report comes from. All folders are under `results/`, and each one holds its run script (`run.sh`), its raw output and its summary (`summary.txt`). All raw data is in the repository. The only files left out are the models, which the setup script downloads. `bash reproduce.sh <folder>` reruns any folder that has a `run.sh`.
+This table shows where each figure and table in our report comes from. All folders are under `results/`, and each one holds its run script (`run.sh`), its raw output, its summary (`summary.txt`) and a `README.md` that explains what the experiment asks, what it ran and what we found. All raw data is in the repository. The only files left out are the models, which the setup script downloads. `bash reproduce.sh <folder>` reruns any folder that has a `run.sh`.
 
 The summary scripts need only Python. The chart script also needs matplotlib. Run them from the root of the repository, for example:
 

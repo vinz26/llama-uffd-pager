@@ -32,7 +32,7 @@ kernel_hints|Table 12|1.3 h|e14|script
 lower_bound|Table 13|0.1 h|e16|script
 slow_disk_3b|Table 14|0.6 h|e5_slow_disk|log
 slow_disk_8b|Table 14|1.1 h|e6_8b_slow_disk|log
-huge_pages|Table 16|0.8 h|-|bench
+huge_pages|Table 16|3 min|-|bench
 page_cache_trace|Sections 1.1 and 3.5|0.1 h|e13|trace
 thread_counts|Section 3.1|1.0 h|e9|log
 read_size|Section 3.4|under 1 h|a1|log
