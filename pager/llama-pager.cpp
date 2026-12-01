@@ -1,7 +1,6 @@
 // llama-pager.cpp - fills llama.cpp's model memory on demand, using userfaultfd.
 //
-// Turn it on with the environment variable LLAMA_PAGER=1. If it is not set,
-// llama.cpp works exactly as before.
+// Turn it on with LLAMA_PAGER=1. Without it, llama.cpp works as before.
 //   LLAMA_PAGER_CHUNK_KB   size of each read from the file (default 8192)
 //   LLAMA_PAGER_MAP=1      print the full layer map at start-up
 //   LLAMA_PAGER_BUDGET_MB  memory the weights may use (default: no limit)
@@ -10,42 +9,22 @@
 //   LLAMA_PAGER_WORKERS    number of handler threads (default 3)
 //   LLAMA_PAGER_AHEAD=0    with a budget, do not load the next streamed layer early
 //   LLAMA_PAGER_HUGE=1     turn memory that is never dropped into 2 MB huge pages
-//                          (experiment P6; off by default)
 //   LLAMA_PAGER_PIN        where pinned layers go: spread (default), front or back
-//                          (experiment E18)
-//   LLAMA_PAGER_DEDUP=0    a fault does not remove the queued ranges it reads, so
-//                          they get read twice (the old behaviour, experiment E20)
+//   LLAMA_PAGER_DEDUP=0    a fault does not remove the queued ranges it reads
 //
-// llama_pager_create() returns an empty memory region the same size as the model
-// file. Handler threads fill it when needed: for each page fault, one thread reads
-// the matching chunk of the file with pread() and puts it in memory with
-// UFFDIO_COPY. With several threads, different chunks load at the same time.
-// Reads use O_DIRECT, which skips the kernel's page cache.
-// At start-up the pager also reads the GGUF header to find where each layer is in
-// the file (the layer map).
-// With a budget, the map is used to split the memory:
-//   - the tensors that are not in a layer are always kept,
-//   - some layers, spread through the model, are pinned (always kept),
-//   - the other layers are streamed.
-// When a streamed layer starts, the workers drop the layer before it with
-// MADV_DONTNEED and load the next streamed layer early, while compute works on
-// the current one. The first whole page of each piece of an early-loaded layer
-// is left out (a tripwire). When compute reaches that layer it faults on this
-// page, and that tells the pager the layer has started. If a fault reads a range
-// that is still waiting in the queue, the range is removed from the queue, so it
-// is not read twice. If a range finishes loading after its layer was dropped, it
-// is dropped too.
-// With LLAMA_PAGER_HUGE=1 the region starts on a 2 MB boundary. UFFDIO_COPY
-// always installs 4 KB pages, so a background thread turns each 2 MB block into
-// one huge page with MADV_COLLAPSE, once the block is fully loaded and will never
-// be dropped. Without a budget, that is every block. With a budget, it is the
-// blocks that hold only pinned layers and non-layer tensors.
-// When the program exits, it prints how many faults it served.
+// llama_pager_create() returns an empty region the same size as the model file.
+// Handler threads fill it on demand: for each page fault, one thread reads the
+// chunk from the file and installs it with UFFDIO_COPY.
 //
-// This file also holds the hints baseline that the pager is compared against
-// (experiment, D-73). With LLAMA_HINTS=<mode> instead of LLAMA_PAGER, llama.cpp
-// keeps its own file mapping and the kernel does the paging, but it is given hints
-// that follow the pager's plan. See "Hints baseline" below.
+// With a budget, the GGUF header is used to find each layer in the file. The
+// memory is split into three parts: tensors outside the layers (always kept),
+// pinned layers (always kept, spread through the model) and streamed layers.
+// When a streamed layer starts, the layer before it is dropped and the next one
+// is loaded early. The first page of each early-loaded piece is left out (a
+// tripwire), so compute faults on it and the pager learns the layer has started.
+//
+// The hints baseline (LLAMA_HINTS=<mode>) is in the same file. See "Hints
+// baseline" below.
 
 
 #include "llama-pager.h"
@@ -139,7 +118,7 @@ struct state {
     size_t   file_size = 0;   // real size of the file
     size_t   region_sz = 0;   // file size rounded up to whole pages
     size_t   chunk     = 0;   // bytes per read
-    size_t   n_workers = 3;   // handler threads (best in experiment A2)
+    size_t   n_workers = 3;   // handler threads
     int      wake_fd   = -1;  // eventfd: readable while there are jobs to load early
     std::atomic<unsigned long> faults{0};
     std::atomic<unsigned long> bytes{0};
@@ -147,8 +126,8 @@ struct state {
     std::atomic<unsigned long> joined{0};      // faults on a page that is already loaded or is being loaded
     std::atomic<unsigned long> ahead_bytes{0}; // bytes loaded early
     std::atomic<unsigned long> tripwires{0};   // faults on a tripwire page
-    std::atomic<unsigned long> skipped{0};     // queued ranges that a fault read first (O-12, D-78)
-    std::atomic<unsigned long> late_drops{0};  // ranges that finished loading after their layer was dropped (D-79)
+    std::atomic<unsigned long> skipped{0};     // queued ranges that a fault read first
+    std::atomic<unsigned long> late_drops{0};  // ranges that finished loading after their layer was dropped
     bool          huge = false;                // LLAMA_PAGER_HUGE=1
     unsigned long huge_blocks = 0;             // 2 MB blocks that could become huge pages
     std::atomic<unsigned long> huge_done{0};   // ... that did become huge pages
@@ -207,7 +186,7 @@ static bool build_layer_map() {
     FILE * f = fopen(path, "rb");
     if (!f) { perror("[pager] layer map: open"); return false; }
     struct gguf_init_params params;
-    params.no_alloc = true;      // read the header only, not the tensor data
+    params.no_alloc = true;
     params.ctx      = nullptr;
     struct gguf_context * ctx = gguf_init_from_file_ptr(f, params);
     fclose(f);
@@ -229,7 +208,7 @@ static bool build_layer_map() {
     // Go through the file in order. If the tensor just before is from the same
     // layer, this tensor joins that layer's last piece. If not, it starts a new
     // piece. So a piece never holds bytes of another layer.
-    int prev = -1;   // layer of the previous tensor
+    int prev = -1;
     for (const tensor_pos & t : ts) {
         if (t.layer < 0) {
             g->others.push_back({gguf_get_tensor_name(ctx, t.id), t.start, t.size});
@@ -267,9 +246,8 @@ static void print_layer_map() {
         if (l.pieces.size() > 1) split++;
     }
     for (const other_tensor & t : g->others) other_b += t.size;
-    if (min_b == SIZE_MAX) min_b = 0;   // there are no layers
+    if (min_b == SIZE_MAX) min_b = 0;
 
-    // Compare each span with the next one in the file.
     const std::vector<span> & S = g->spans;
     bool in_order = true;
     int shared = 0, last = -1;
@@ -278,7 +256,6 @@ static void print_layer_map() {
             if (S[k].layer < last) in_order = false;
             last = S[k].layer;
         }
-        // One page holds the end of this span and the start of the next one.
         if (k + 1 < S.size() && S[k + 1].layer != S[k].layer &&
             (S[k].end - 1) / PAGE == S[k + 1].start / PAGE) shared++;
     }
@@ -308,7 +285,7 @@ static void print_layer_map() {
 
 // LLAMA_PAGER_PIN: where the pinned layers go. spread (default, 0), front (1:
 // the first layers) or back (2: the last layers). front and back exist only to
-// test the spread placement (experiment E18, D-74).
+// test the spread placement.
 static int pin_place_setting() {
     const char * e = getenv("LLAMA_PAGER_PIN");
     if (!e || !strcmp(e, "spread")) return 0;
@@ -347,14 +324,14 @@ static bool plan_budget(size_t budget) {
 
     // Pin as many layers as fit. With P pinned layers, the i-th one is the middle
     // layer of the i-th of P equal parts: (2i + 1) * N / (2P). LLAMA_PAGER_PIN=front
-    // or back pins the first or last P layers instead (experiment E18, D-74).
+    // or back pins the first or last P layers instead.
     auto pick = [&](size_t i, size_t P) -> size_t {
         if (g->pin_place == 1) return i;              // front
         if (g->pin_place == 2) return N - P + i;      // back
         return (2 * i + 1) * N / (2 * P);             // spread
     };
     // P comes from the spread placement. Front and back keep the same P (fewer only
-    // if those layers do not fit), so E18 compares the placement, not the number of layers.
+    // if those layers do not fit), so the placement is compared fairly, not the number of layers.
     auto fits = [&](size_t P, bool spread) {
         size_t b = 0;
         for (size_t i = 0; i < P; i++) b += L[spread ? (2 * i + 1) * N / (2 * P) : pick(i, P)].bytes;
@@ -414,8 +391,8 @@ static void evict(int n) {
 
 // A worker has just installed [start, end) of streamed layer n. Another worker
 // may have evicted n while this range was being read. Then these pages arrived
-// after the eviction and would stay until n is evicted again, so drop them now
-// (D-79). n was kept when the range was taken, so if n is not kept now, it was
+// after the eviction and would stay until n is evicted again, so drop them now.
+// n was kept when the range was taken, so if n is not kept now, it was
 // evicted. Call this while holding mu, so no fault can start n again in between.
 static void drop_if_evicted(int n, size_t start, size_t end) {
     if (std::find(g->loaded.begin(), g->loaded.end(), n) != g->loaded.end()) return;
@@ -447,7 +424,7 @@ static void serve(char * buf, size_t off, size_t len, uint64_t fault_addr) {
         if (r <= 0) { perror("[pager] pread"); _exit(1); }
         got += (size_t) r;
     }
-    memset(buf + got, 0, len - got);                      // fill the part after the end of the file with zeros
+    memset(buf + got, 0, len - got);
 
     struct uffdio_copy c;
     memset(&c, 0, sizeof c);
@@ -474,7 +451,6 @@ static void serve(char * buf, size_t off, size_t len, uint64_t fault_addr) {
         if (ioctl(g->uffd, UFFDIO_COPY, &c) == 0) { g->bytes += len - done; break; }
     }
     if (!fault_addr) return;
-    // The page that faulted may be one that was already there.
     struct uffdio_range r;
     r.start = page_down(fault_addr);
     r.len   = PAGE;
@@ -541,7 +517,6 @@ static void layer_started(int l) {
     g->loaded = keep;
 }
 
-// Handle one page fault at addr.
 static void handle_fault(char * buf, uint64_t addr) {
     g->faults++;
     const size_t page = page_down(addr - (uint64_t) g->region);
@@ -591,8 +566,8 @@ static void handle_fault(char * buf, uint64_t addr) {
         for (const auto & r : g->in_flight) {
             if (r.first <= page && page < r.second) { g->joined++; return; }
         }
-        // Queued ranges inside [off, end) would be read again later (O-12). This
-        // read already covers them, so remove them from the queue (D-78). Inside a
+        // Queued ranges inside [off, end) would be read again later. This
+        // read already covers them, so remove them from the queue. Inside a
         // piece, both use the same chunk grid, so a queued range is either inside
         // [off, end) or completely outside it.
         if (g->dedup && !g->jobs.empty()) {
@@ -630,7 +605,6 @@ static void handler() {
     pfd[0].fd = g->uffd;    pfd[0].events = POLLIN; pfd[0].revents = 0;
     pfd[1].fd = g->wake_fd; pfd[1].events = POLLIN; pfd[1].revents = 0;
     for (;;) {
-        // Handle page faults first, because a compute thread waits for each one.
         struct uffd_msg msg;
         ssize_t n = read(g->uffd, &msg, sizeof msg);
         if (n == (ssize_t) sizeof msg) {
@@ -638,7 +612,6 @@ static void handler() {
             continue;
         }
         if (n >= 0 || (errno != EAGAIN && errno != EINTR)) { perror("[pager] read uffd"); _exit(1); }
-        // Then load early.
         job j;
         if (take_job(j)) {
             serve(buf, j.start, j.end - j.start, 0);
@@ -718,7 +691,7 @@ static void collapser() {
             (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) * 1e-9);
 }
 
-// Hints baseline (experiment, D-73)
+// Hints baseline
 // ---------------------------------------------------------------------------
 // LLAMA_HINTS=<mode> keeps the normal file mapping of llama.cpp, so the kernel
 // pages the model as usual. It adds hints that follow the pager's plan:
@@ -868,7 +841,7 @@ void * llama_pager_create(int file_fd, size_t file_size) {
     g->file_size = file_size;
     g->region_sz = page_up(file_size);
 
-    size_t chunk_kb = 8192;   // fastest under a limit with O_DIRECT (experiment A1)
+    size_t chunk_kb = 8192;   // fastest under a limit with O_DIRECT
     if (const char * e = getenv("LLAMA_PAGER_CHUNK_KB")) {
         size_t v = strtoul(e, nullptr, 10);
         if (v >= 4 && v % 4 == 0) chunk_kb = v;
@@ -890,7 +863,6 @@ void * llama_pager_create(int file_fd, size_t file_size) {
     if (const char * e = getenv("LLAMA_PAGER_DEDUP")) g->dedup = e[0] != '0';
     g->pin_place = pin_place_setting();
 
-    // Wakes idle workers when ranges are queued to load early.
     g->wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     if (g->wake_fd < 0) { perror("[pager] eventfd"); return MAP_FAILED; }
 
