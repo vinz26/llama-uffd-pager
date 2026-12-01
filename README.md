@@ -1,6 +1,6 @@
 # A layer-aware user-space pager for llama.cpp
 
-**Team members:** Vineeta Vishwas Bhujle and Smruthi Bangalore Thandava Murthy
+**Team members:** Vineeta Vishwas Bhujle (vbhujle) and Smruthi Bangalore Thandava Murthy (sbangal6)
 
 This project was built for CSC 501 (Operating Systems) at NC State University in Fall 2026.
 
