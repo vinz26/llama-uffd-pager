@@ -228,13 +228,19 @@ To check that the output is unchanged, run the command once with `LLAMA_PAGER=1`
 
 This runs the 3B model at the 50% limit, the same setup as our main result.
 
+Step 1: clear the page cache.
+
 ```bash
 sync && sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
-systemd-run --user --scope -p MemoryMax=1128M -p MemorySwapMax=0 \
-    env LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 \
-    ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf \
-    -no-cnv -c 512 -ngl 0 -t 3 --temp 0 --no-repack -n 64 -p "Hello"
 ```
+
+Step 2: run the model under the limit. This is one long line.
+
+```bash
+systemd-run --user --scope -p MemoryMax=1128M -p MemorySwapMax=0 env LLAMA_PAGER=1 LLAMA_PAGER_BUDGET_MB=962 ./build/bin/llama-completion -m ~/models/Llama-3.2-3B-Instruct-Q4_K_M.gguf -no-cnv -c 512 -ngl 0 -t 3 --temp 0 --no-repack -n 64 -p "Hello"
+```
+
+Paste the two steps one at a time. If you paste them together, `sudo` can swallow the second command, and nothing runs. If `systemd-run --user` says `Failed to connect to bus`, use `sudo systemd-run --scope` instead.
 
 | Part of the command | What it does |
 |---|---|
